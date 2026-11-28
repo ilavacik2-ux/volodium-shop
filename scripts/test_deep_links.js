@@ -111,4 +111,44 @@ assert(replacedUrls.length > 0, 'replaceState should be called when closing moda
 var lastReplace = replacedUrls[replacedUrls.length - 1];
 assert(lastReplace.url.indexOf('scent=') === -1, 'replaceState URL should NOT contain scent=, got: ' + lastReplace.url);
 
-print('All Task 1 & Task 2 tests passed successfully!');
+print('Testing Task 3: initProductDeepLinking deep link parsing...');
+assert(typeof initProductDeepLinking === 'function', 'initProductDeepLinking should be a function');
+
+var lastOpenedModalItem = null;
+var originalOpenModal = openProductModal;
+openProductModal = function(id, updateUrl) {
+  lastOpenedModalItem = id;
+  originalOpenModal(id, updateUrl);
+};
+
+// Test 1: Query param ?scent=vp-501166132292
+window.location.search = '?scent=vp-501166132292';
+window.location.hash = '';
+lastOpenedModalItem = null;
+initProductDeepLinking();
+assert(lastOpenedModalItem === 'vp-501166132292', 'Should auto-open modal for ?scent=vp-501166132292, got: ' + lastOpenedModalItem);
+
+// Test 2: Numeric UID in query param ?scent=501166132292
+window.location.search = '?scent=501166132292';
+window.location.hash = '';
+lastOpenedModalItem = null;
+initProductDeepLinking();
+assert(lastOpenedModalItem === 'vp-501166132292', 'Should auto-open modal for ?scent=501166132292 (numeric UID), got: ' + lastOpenedModalItem);
+
+// Test 3: Box query param ?box=box-нецитрусовый-аромабокс-для-него
+window.location.search = '?box=' + encodeURIComponent('box-нецитрусовый-аромабокс-для-него');
+window.location.hash = '';
+lastOpenedModalItem = null;
+initProductDeepLinking();
+assert(lastOpenedModalItem === 'box-нецитрусовый-аромабокс-для-него', 'Should auto-open modal for ?box=..., got: ' + lastOpenedModalItem);
+
+// Test 4: Hash fragment #scent=vp-501166132292
+window.location.search = '';
+window.location.hash = '#scent=vp-501166132292';
+lastOpenedModalItem = null;
+initProductDeepLinking();
+assert(lastOpenedModalItem === 'vp-501166132292', 'Should auto-open modal for hash #scent=..., got: ' + lastOpenedModalItem);
+
+openProductModal = originalOpenModal;
+
+print('All Task 1, 2 & 3 tests passed successfully!');

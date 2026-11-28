@@ -595,6 +595,7 @@ async function loadBootstrapFromApi(isLiveSync = false) {
     if (typeof renderCatalog === 'function') renderCatalog(false);
     if (typeof renderAromaBoxes === 'function') renderAromaBoxes();
     syncSecretBoxesDom();
+    if (typeof initProductDeepLinking === 'function') initProductDeepLinking();
     if (isLiveSync && typeof showToast === 'function') {
       showToast('Витрина обновлена в реальном времени');
     }
@@ -649,6 +650,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   initCatalog();
   initCart();
+  initProductDeepLinking();
   initQuiz();
   initCertificates();
   initFAQ();
@@ -1308,21 +1310,7 @@ function initCatalog() {
 
   renderCatalog(true);
   renderAromaBoxes();
-
-  // Deep-link auto-opener for shared scent (#scent=...)
-  function checkSharedScentDeepLink() {
-    if (window.location.hash && window.location.hash.startsWith('#scent=')) {
-      const scentId = decodeURIComponent(window.location.hash.replace('#scent=', ''));
-      if (scentId) {
-        setTimeout(() => {
-          openProductModal(scentId);
-        }, 350);
-      }
-    }
-  }
-
-  checkSharedScentDeepLink();
-  window.addEventListener('hashchange', checkSharedScentDeepLink);
+  initProductDeepLinking();
 }
 
 function renderCatalog(resetScroll = false) {
@@ -1996,6 +1984,65 @@ function syncModalAddressBar(item, isOpening) {
     } catch (_) {}
   }
 }
+
+function initProductDeepLinking() {
+  if (typeof window === 'undefined') return;
+
+  function checkAndOpenDeepLink() {
+    let targetQuery = null;
+
+    // 1. Check query parameters (?scent=, ?box=, ?item=, ?id=, ?p=)
+    try {
+      if (window.location && window.location.search) {
+        const search = window.location.search;
+        const scentMatch = search.match(/[?&]scent=([^&#]+)/i);
+        const boxMatch = search.match(/[?&]box=([^&#]+)/i);
+        const itemMatch = search.match(/[?&]item=([^&#]+)/i);
+        const idMatch = search.match(/[?&]id=([^&#]+)/i);
+        const pMatch = search.match(/[?&]p=([^&#]+)/i);
+
+        if (scentMatch) targetQuery = scentMatch[1];
+        else if (boxMatch) targetQuery = boxMatch[1];
+        else if (itemMatch) targetQuery = itemMatch[1];
+        else if (idMatch) targetQuery = idMatch[1];
+        else if (pMatch) targetQuery = pMatch[1];
+      }
+    } catch (_) {}
+
+    // 2. Check hash fallback (#scent=, #box=, #item=)
+    if (!targetQuery && window.location && window.location.hash) {
+      const hash = window.location.hash;
+      const hashScentMatch = hash.match(/#scent=([^&]+)/i);
+      const hashBoxMatch = hash.match(/#box=([^&]+)/i);
+      const hashItemMatch = hash.match(/#item=([^&]+)/i);
+      if (hashScentMatch) targetQuery = hashScentMatch[1];
+      else if (hashBoxMatch) targetQuery = hashBoxMatch[1];
+      else if (hashItemMatch) targetQuery = hashItemMatch[1];
+    }
+
+    if (targetQuery) {
+      const item = findStorefrontItem(targetQuery);
+      if (item) {
+        openProductModal(item.id, false);
+        try {
+          window.history.replaceState({ modalOpen: true, itemId: item.id }, '', window.location.href);
+          const itemTitle = (item.brand ? (item.brand + ' — ') : '') + item.name + ' | VOLODIUM PARFUM';
+          document.title = itemTitle;
+        } catch (_) {}
+        return true;
+      }
+    }
+    return false;
+  }
+
+  checkAndOpenDeepLink();
+
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('hashchange', checkAndOpenDeepLink);
+  }
+}
+
+window.initProductDeepLinking = initProductDeepLinking;
 
 function openProductModal(itemId, updateUrl = true) {
   const item = findStorefrontItem(itemId);

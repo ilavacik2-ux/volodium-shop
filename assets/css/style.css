@@ -5033,9 +5033,11 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
 .vao-mobile {
   position: absolute;
   top: 6.5%;
-  left: 4%;
-  right: 4%;
-  width: auto;
+  left: 3%;
+  right: 3%;
+  width: 94%;
+  padding-right: 0.8rem;
+  box-sizing: border-box;
 }
 
 /* Desktop version: inside .luxury-concierge-card above Vladimir's head on right */
@@ -5048,143 +5050,96 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
     display: flex;
     position: absolute;
     top: 5.5%;
-    right: 8%;
-    width: clamp(380px, 32vw, 540px);
+    right: 6%;
+    width: auto;
+    max-width: 600px;
+    padding-right: 1.5rem;
+    box-sizing: border-box;
+    z-index: 10;
   }
 }
 
 .vao-line {
   position: relative;
-  display: inline-block;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: center;
   white-space: nowrap;
   font-weight: 700;
-  line-height: 1.25;
-  font-size: clamp(1.22rem, 5vw, 1.75rem);
+  line-height: 1.28;
+  font-size: clamp(1.12rem, 4.2vw, 1.48rem);
   letter-spacing: 0.01em;
+  padding-right: 0.6rem;
+  box-sizing: border-box;
 }
 
 .vao-desktop .vao-line {
-  font-size: clamp(1.4rem, 2.3vw, 1.95rem);
+  font-size: clamp(1.3rem, 2.05vw, 1.75rem);
+  padding-right: 1rem;
 }
 
 .vao-line-1 {
-  margin-bottom: 0.15rem;
+  margin-bottom: 0.18rem;
 }
 
-.vao-text {
-  display: block;
-  clip-path: inset(0 100% 0 0);
-  will-change: clip-path;
-  text-shadow: 0 0.5px 1px rgba(26, 26, 36, 0.25);
-}
-
-.vao-pen {
-  position: absolute;
-  top: 50%;
-  left: 0%;
-  width: 14px;
-  height: 14px;
-  margin-top: -8px;
-  margin-left: -2px;
-  pointer-events: none;
+.vao-word {
+  display: inline-block;
+  margin-right: 0.32em;
   opacity: 0;
-  will-change: left, transform, opacity;
-  z-index: 6;
+  clip-path: inset(0 100% 0 0);
+  transform: translateY(2px);
+  will-change: clip-path, opacity, transform;
+  text-shadow: 0 0.5px 1px rgba(26, 26, 36, 0.22);
 }
 
-.vao-pen::after {
-  content: '';
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #1A1A24;
-  box-shadow: 0 0 6px rgba(26, 26, 36, 0.6);
-  bottom: 2px;
-  left: 2px;
+.vao-word:last-child {
+  margin-right: 0;
 }
 
-.vao-pen::before {
-  content: '';
-  position: absolute;
-  width: 2px;
-  height: 10px;
-  background: linear-gradient(to top, #1A1A24, rgba(26, 26, 36, 0.3));
-  transform: rotate(35deg);
-  bottom: 3px;
-  left: 4px;
-  transform-origin: bottom center;
-}
+/* Word-by-word human handwriting cadence */
+.is-writing .w-0 { animation: vaoWriteWord 0.32s cubic-bezier(0.25, 0.1, 0.25, 1) 0.15s forwards; }
+.is-writing .w-1 { animation: vaoWriteWord 0.32s cubic-bezier(0.25, 0.1, 0.25, 1) 0.52s forwards; }
+.is-writing .w-2 { animation: vaoWriteWord 0.44s cubic-bezier(0.25, 0.1, 0.25, 1) 0.88s forwards; }
+.is-writing .w-3 { animation: vaoWriteWord 0.38s cubic-bezier(0.25, 0.1, 0.25, 1) 1.36s forwards; }
 
-/* Handwriting drawing animations */
-.is-writing .vao-line-1 .vao-text {
-  animation: vaoWriteLine 1.45s cubic-bezier(0.28, 0.05, 0.2, 1) 0.3s forwards;
-}
+/* Second line after brief natural pause */
+.is-writing .w-4 { animation: vaoWriteWord 0.18s cubic-bezier(0.25, 0.1, 0.25, 1) 1.85s forwards; }
+.is-writing .w-5 { animation: vaoWriteWord 0.18s cubic-bezier(0.25, 0.1, 0.25, 1) 2.06s forwards; }
+.is-writing .w-6 { animation: vaoWriteWord 0.42s cubic-bezier(0.25, 0.1, 0.25, 1) 2.28s forwards; }
+.is-writing .w-7 { animation: vaoWriteWord 0.34s cubic-bezier(0.25, 0.1, 0.25, 1) 2.74s forwards; }
+.is-writing .w-8 { animation: vaoWriteWord 0.18s cubic-bezier(0.25, 0.1, 0.25, 1) 3.12s forwards; }
+.is-writing .w-9 { animation: vaoWriteWord 0.52s cubic-bezier(0.25, 0.1, 0.25, 1) 3.34s forwards; }
 
-.is-writing .vao-line-1 .vao-pen {
-  animation: vaoTracePen 1.45s cubic-bezier(0.28, 0.05, 0.2, 1) 0.3s forwards;
-}
-
-.is-writing .vao-line-2 .vao-text {
-  animation: vaoWriteLine 1.65s cubic-bezier(0.28, 0.05, 0.2, 1) 1.85s forwards;
-}
-
-.is-writing .vao-line-2 .vao-pen {
-  animation: vaoTracePen 1.65s cubic-bezier(0.28, 0.05, 0.2, 1) 1.85s forwards;
-}
-
-@keyframes vaoWriteLine {
+@keyframes vaoWriteWord {
   0% {
+    opacity: 0;
     clip-path: inset(0 100% 0 0);
+    transform: translateY(2px);
   }
-  100% {
-    clip-path: inset(0 0% 0 0);
-  }
-}
-
-@keyframes vaoTracePen {
-  0% {
-    left: 0%;
-    opacity: 0;
-    transform: translateY(0px) rotate(-10deg);
-  }
-  4% {
+  15% {
     opacity: 1;
   }
-  25% {
-    transform: translateY(-2px) rotate(-5deg);
-  }
-  50% {
-    transform: translateY(2px) rotate(-14deg);
-  }
-  75% {
-    transform: translateY(-1px) rotate(-8deg);
-  }
-  96% {
-    left: 100%;
-    opacity: 1;
-    transform: translateY(0px) rotate(-10deg);
-  }
   100% {
-    left: 100%;
-    opacity: 0;
+    opacity: 1;
+    clip-path: inset(0 -16px 0 0); /* -16px ensures last letter 'ю' and swash are NEVER cut off */
+    transform: translateY(0);
   }
 }
 
-.is-completed .vao-text {
-  clip-path: inset(0 0% 0 0) !important;
-}
-
-.is-completed .vao-pen {
-  display: none !important;
+/* Completed state */
+.is-completed .vao-word {
+  opacity: 1 !important;
+  clip-path: none !important;
+  transform: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vao-text {
-    clip-path: inset(0 0% 0 0) !important;
-  }
-  .vao-pen {
-    display: none !important;
+  .vao-word {
+    opacity: 1 !important;
+    clip-path: none !important;
+    transform: none !important;
+    animation: none !important;
   }
 }
 

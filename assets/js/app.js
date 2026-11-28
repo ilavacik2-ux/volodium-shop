@@ -1088,7 +1088,7 @@ function initVladimirHandwritingAnimation() {
     setTimeout(() => {
       el.classList.remove('is-writing');
       el.classList.add('is-completed');
-    }, 3800);
+    }, 4400);
   }
 
   function replayWrite(el) {
@@ -1099,7 +1099,7 @@ function initVladimirHandwritingAnimation() {
     setTimeout(() => {
       el.classList.remove('is-writing');
       el.classList.add('is-completed');
-    }, 3800);
+    }, 4400);
   }
 
   // Click / tap on frame or text to replay

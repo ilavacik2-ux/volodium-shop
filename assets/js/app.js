@@ -1088,19 +1088,31 @@ function initVladimirHandwritingAnimation() {
     setTimeout(() => {
       el.classList.remove('is-writing');
       el.classList.add('is-completed');
-    }, 4400);
+      el.querySelectorAll('.vao-word').forEach(w => { w.style.clipPath = 'none'; });
+    }, 4200);
   }
 
   function replayWrite(el) {
     if (!el) return;
+    el.querySelectorAll('.vao-word').forEach(w => { w.style.clipPath = ''; });
     el.classList.remove('is-writing', 'is-completed');
     void el.offsetWidth; // force reflow
     el.classList.add('is-writing');
     setTimeout(() => {
       el.classList.remove('is-writing');
       el.classList.add('is-completed');
-    }, 4400);
+      el.querySelectorAll('.vao-word').forEach(w => { w.style.clipPath = 'none'; });
+    }, 4200);
   }
+
+  // Once each individual word finishes its keyframe stroke, remove its clip-path completely
+  elements.forEach(el => {
+    el.querySelectorAll('.vao-word').forEach(word => {
+      word.addEventListener('animationend', () => {
+        word.style.clipPath = 'none';
+      });
+    });
+  });
 
   // Click / tap on frame or text to replay
   const mobileFrame = document.getElementById('vladimirPortraitFrame');

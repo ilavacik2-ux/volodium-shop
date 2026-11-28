@@ -1884,14 +1884,14 @@ function findStorefrontItem(query) {
   const allItems = getAllStorefrontItems();
   const cleanQuery = decoded.toLowerCase();
 
-  // 1. Exact match on id
+  // 1. Exact match on id (case-insensitive)
   let match = allItems.find(item => item.id && item.id.toLowerCase() === cleanQuery);
   if (match) return match;
 
   // 2. Match with or without 'vp-' prefix
   if (cleanQuery.startsWith('vp-')) {
     const noPrefix = cleanQuery.slice(3);
-    match = allItems.find(item => String(item.uid) === noPrefix || (item.id && item.id.replace(/^vp-/, '') === noPrefix));
+    match = allItems.find(item => String(item.uid) === noPrefix || (item.id && item.id.toLowerCase().replace(/^vp-/, '') === noPrefix));
     if (match) return match;
   } else {
     const withVp = 'vp-' + cleanQuery;
@@ -1899,25 +1899,40 @@ function findStorefrontItem(query) {
     if (match) return match;
   }
 
-  // 3. Match on numeric uid
-  match = allItems.find(item => String(item.uid) === cleanQuery || (item.id && item.id.replace(/\D/g, '') === cleanQuery.replace(/\D/g, '') && cleanQuery.length >= 8));
-  if (match) return match;
-
-  // 4. Match on box id without 'box-' prefix
-  if (cleanQuery.startsWith('box-')) {
-    const noBox = cleanQuery.slice(4);
-    match = allItems.find(item => item.category === 'box' && item.id && item.id.replace(/^box-/, '').toLowerCase() === noBox);
-    if (match) return match;
-  } else {
-    match = allItems.find(item => item.category === 'box' && item.id && item.id.toLowerCase() === ('box-' + cleanQuery));
+  // 3. Match on numeric uid ONLY when cleanQuery consists of digits (or vp-digits)
+  const isAllDigits = /^\d+$/.test(cleanQuery.replace(/^vp-/, ''));
+  if (isAllDigits) {
+    const queryDigits = cleanQuery.replace(/\D/g, '');
+    match = allItems.find(item => {
+      const itemUidStr = String(item.uid || '');
+      const itemIdDigits = (item.id || '').replace(/\D/g, '');
+      return itemUidStr === queryDigits || (itemIdDigits.length >= 6 && itemIdDigits === queryDigits);
+    });
     if (match) return match;
   }
 
-  // 5. Match by URL field or slug
+  // 4. Match on box id with or without 'box-' prefix
+  if (cleanQuery.startsWith('box-')) {
+    const noBox = cleanQuery.slice(4);
+    match = allItems.find(item => item.category === 'box' && item.id && item.id.toLowerCase().replace(/^box-/, '') === noBox);
+    if (match) return match;
+  } else {
+    const withBox = 'box-' + cleanQuery;
+    match = allItems.find(item => item.category === 'box' && item.id && item.id.toLowerCase() === withBox);
+    if (match) return match;
+  }
+
+  // 5. Match by exact name, fullTitle, or URL slug
   match = allItems.find(item => {
-    if (item.url && item.url.toLowerCase().includes(cleanQuery)) return true;
     if (item.name && item.name.toLowerCase() === cleanQuery) return true;
     if (item.fullTitle && item.fullTitle.toLowerCase() === cleanQuery) return true;
+    if (item.brand && item.name && (item.brand + ' ' + item.name).toLowerCase() === cleanQuery) return true;
+    if (item.brand && item.name && (item.brand + '-' + item.name).toLowerCase().replace(/\s+/g, '-') === cleanQuery) return true;
+    if (item.url) {
+      const urlLower = item.url.toLowerCase();
+      const lastSlug = urlLower.split('/').pop().replace(/\.html$/, '');
+      if (lastSlug === cleanQuery || lastSlug.endsWith('-' + cleanQuery)) return true;
+    }
     return false;
   });
 
@@ -1952,6 +1967,43 @@ function buildProductUrl(item) {
 window.findStorefrontItem = findStorefrontItem;
 window.buildProductUrl = buildProductUrl;
 
+let _modalPushedByClick = false;
+
+function getUpdatedProductUrl(item, isOpening) {
+  const loc = (typeof window !== 'undefined' && window.location) ? window.location : { pathname: '/catalog.html', search: '', hash: '' };
+  const pathname = loc.pathname || '/catalog.html';
+  const search = loc.search || '';
+  const hash = loc.hash || '';
+
+  // Parse search params preserving existing (e.g. category=women)
+  const params = [];
+  if (search && search.length > 1) {
+    const pairs = search.slice(1).split('&');
+    for (let i = 0; i < pairs.length; i++) {
+      if (!pairs[i]) continue;
+      const keyVal = pairs[i].split('=');
+      const k = decodeURIComponent(keyVal[0]);
+      const v = keyVal.length > 1 ? decodeURIComponent(keyVal[1]) : '';
+      if (!['scent', 'box', 'item', 'id', 'p'].includes(k.toLowerCase())) {
+        params.push(encodeURIComponent(k) + (v ? ('=' + encodeURIComponent(v)) : ''));
+      }
+    }
+  }
+
+  if (isOpening && item) {
+    const queryKey = item.category === 'box' ? 'box' : 'scent';
+    params.push(queryKey + '=' + encodeURIComponent(item.id));
+  }
+
+  let cleanHash = hash;
+  if (cleanHash.startsWith('#scent=') || cleanHash.startsWith('#box=') || cleanHash.startsWith('#item=')) {
+    cleanHash = '';
+  }
+
+  const newSearch = params.length > 0 ? ('?' + params.join('&')) : '';
+  return pathname + newSearch + cleanHash;
+}
+
 function syncModalAddressBar(item, isOpening) {
   if (typeof window === 'undefined' || !window.history) return;
   if (!window._defaultPageTitle) {
@@ -1959,32 +2011,26 @@ function syncModalAddressBar(item, isOpening) {
   }
 
   if (isOpening && item) {
-    const isBox = item.category === 'box';
-    const queryKey = isBox ? 'box' : 'scent';
-    const queryVal = encodeURIComponent(item.id);
-    const loc = window.location;
-    const cleanPath = (loc && loc.pathname) ? loc.pathname : '/catalog.html';
-    const newUrl = cleanPath + '?' + queryKey + '=' + queryVal;
-
+    const newUrl = getUpdatedProductUrl(item, true);
     const itemTitle = (item.brand ? (item.brand + ' — ') : '') + item.name + ' | VOLODIUM PARFUM';
     try {
       window.history.pushState({ modalOpen: true, itemId: item.id }, '', newUrl);
       document.title = itemTitle;
+      _modalPushedByClick = true;
     } catch (_) {}
   } else {
-    const loc = window.location;
-    const cleanPath = (loc && loc.pathname) ? loc.pathname : '/catalog.html';
-    const hash = (loc && loc.hash) ? loc.hash : '';
-    const cleanUrl = cleanPath + hash;
+    const cleanUrl = getUpdatedProductUrl(null, false);
     try {
       window.history.replaceState({ modalOpen: false }, '', cleanUrl);
       if (window._defaultPageTitle) {
         document.title = window._defaultPageTitle;
       }
     } catch (_) {}
+    _modalPushedByClick = false;
   }
 }
 
+let _deepLinkHandlerAttached = false;
 function initProductDeepLinking() {
   if (typeof window === 'undefined') return;
 
@@ -2024,9 +2070,10 @@ function initProductDeepLinking() {
       const item = findStorefrontItem(targetQuery);
       if (item) {
         openProductModal(item.id, false);
+        const itemUrl = getUpdatedProductUrl(item, true);
+        const itemTitle = (item.brand ? (item.brand + ' — ') : '') + item.name + ' | VOLODIUM PARFUM';
         try {
-          window.history.replaceState({ modalOpen: true, itemId: item.id }, '', window.location.href);
-          const itemTitle = (item.brand ? (item.brand + ' — ') : '') + item.name + ' | VOLODIUM PARFUM';
+          window.history.replaceState({ modalOpen: true, itemId: item.id }, '', itemUrl);
           document.title = itemTitle;
         } catch (_) {}
         return true;
@@ -2037,7 +2084,8 @@ function initProductDeepLinking() {
 
   checkAndOpenDeepLink();
 
-  if (typeof window.addEventListener === 'function') {
+  if (!_deepLinkHandlerAttached && typeof window.addEventListener === 'function') {
+    _deepLinkHandlerAttached = true;
     window.addEventListener('hashchange', checkAndOpenDeepLink);
   }
 }
@@ -2431,8 +2479,15 @@ window.addEventListener('popstate', (e) => {
   const isModalActive = modalBackdrop && modalBackdrop.classList.contains('active');
   if (e.state && e.state.modalOpen && e.state.itemId) {
     openProductModal(e.state.itemId, false);
+    const item = findStorefrontItem(e.state.itemId);
+    if (item) {
+      document.title = (item.brand ? (item.brand + ' — ') : '') + item.name + ' | VOLODIUM PARFUM';
+    }
   } else if (isModalActive) {
     closeProductModal(false);
+    if (window._defaultPageTitle) {
+      document.title = window._defaultPageTitle;
+    }
   }
 });
 
@@ -2444,7 +2499,7 @@ function shareScent(itemId) {
 
   const title = (item.brand ? `${item.brand} — ` : '') + item.name + ' в VOLODIUM PARFUM';
   const text = item.subtitle || item.description || 'Оригинальный нишевый аромат';
-  const shareUrl = window.location.origin + window.location.pathname + '#scent=' + encodeURIComponent(item.id);
+  const shareUrl = buildProductUrl(item);
 
   if (navigator.share) {
     navigator.share({

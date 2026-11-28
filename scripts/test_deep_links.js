@@ -151,4 +151,44 @@ assert(lastOpenedModalItem === 'vp-501166132292', 'Should auto-open modal for ha
 
 openProductModal = originalOpenModal;
 
-print('All Task 1, 2 & 3 tests passed successfully!');
+print('Testing Review Findings (slugs, nonexistent query, hash cleanup, preserving params)...');
+
+// 1. Nonexistent query must return null
+var nonExistent = findStorefrontItem('random-nonexistent');
+assert(nonExistent === null, 'Nonexistent query should return null, got: ' + (nonExistent ? nonExistent.id : 'null'));
+
+// 2. Slug lookup for siu-sisu must resolve to Sisu
+var siuSisu = findStorefrontItem('siu-sisu');
+assert(siuSisu !== null, 'siu-sisu slug should resolve');
+assert(siuSisu.id === 'vp-501166132292', 'siu-sisu should resolve to vp-501166132292, got: ' + (siuSisu ? siuSisu.id : 'null'));
+
+// 3. Second aromabox without box- prefix
+var secondBox = findStorefrontItem('нецитрусовый-аромабокс-для-нее');
+assert(secondBox !== null, '2nd box without prefix should resolve');
+assert(secondBox.id === 'box-нецитрусовый-аромабокс-для-нее', 'Should resolve to box-нецитрусовый-аромабокс-для-нее, got: ' + (secondBox ? secondBox.id : 'null'));
+
+// 4. Preserving existing query parameters when opening/closing
+window.location.search = '?category=women';
+window.location.hash = '';
+pushedUrls = [];
+openProductModal('vp-501166132292');
+var pushWithCat = pushedUrls[pushedUrls.length - 1];
+assert(pushWithCat.url.indexOf('category=women') !== -1, 'Opening modal should preserve category=women, got: ' + pushWithCat.url);
+assert(pushWithCat.url.indexOf('scent=vp-501166132292') !== -1, 'Opening modal should have scent param, got: ' + pushWithCat.url);
+
+// 5. Closing should remove scent but keep category=women
+replacedUrls = [];
+closeProductModal();
+var replaceWithCat = replacedUrls[replacedUrls.length - 1];
+assert(replaceWithCat.url.indexOf('category=women') !== -1, 'Closing modal should keep category=women, got: ' + replaceWithCat.url);
+assert(replaceWithCat.url.indexOf('scent=') === -1, 'Closing modal should remove scent, got: ' + replaceWithCat.url);
+
+// 6. Closing should strip #scent= hash
+window.location.search = '';
+window.location.hash = '#scent=vp-501166132292';
+replacedUrls = [];
+closeProductModal();
+var replaceNoHash = replacedUrls[replacedUrls.length - 1];
+assert(replaceNoHash.url.indexOf('#scent=') === -1, 'Closing modal should strip #scent= hash, got: ' + replaceNoHash.url);
+
+print('All Task 1, 2, 3 and Review Fix tests passed successfully!');

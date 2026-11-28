@@ -25,7 +25,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="assets/css/style.css?v=20261128_v2">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261128_v4">
   <link rel="canonical" href="https://volodiumparfum.ru/quiz.html">
 </head>
 <body>
@@ -952,7 +952,6 @@
                 </span>
                 <div class="ccs-badge-info">
                   <span class="ccs-badge-name">Telegram</span>
-                  <span class="ccs-badge-sub">~1 мин</span>
                 </div>
               </button>
               <button type="button" class="ccs-badge wa" data-messenger="WhatsApp" role="radio" aria-checked="false" title="WhatsApp +7 909 444-26-17">
@@ -963,7 +962,6 @@
                 </span>
                 <div class="ccs-badge-info">
                   <span class="ccs-badge-name">WhatsApp</span>
-                  <span class="ccs-badge-sub">номер Вовы</span>
                 </div>
               </button>
               <button type="button" class="ccs-badge vk" data-messenger="ВКонтакте" role="radio" aria-checked="false" title="ВКонтакте vk.ru/volodya_v_v">
@@ -974,7 +972,6 @@
                 </span>
                 <div class="ccs-badge-info">
                   <span class="ccs-badge-name">ВКонтакте</span>
-                  <span class="ccs-badge-sub">личка Вовы</span>
                 </div>
               </button>
             </div>
@@ -992,10 +989,13 @@
           <span class="csb-total-val" id="cartTotal">0 ₽</span>
         </div>
         <button class="btn-checkout" id="btnCartCheckout">
-          <span>Перейти к оформлению</span>
+          <span>Перейти к оформлению в Telegram</span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M5 12h14M12 5l7 7-7 7"/>
           </svg>
+        </button>
+        <button type="button" class="btn-cart-alt-link" onclick="openCheckoutModal(); return false;">
+          Или указать имя и адрес доставки на сайте →
         </button>
       </div>
     </div>
@@ -1028,7 +1028,6 @@
                 </svg>
               </span>
               <span class="cms-name">Telegram</span>
-              <span class="cms-speed-time">Почти мгновенно</span>
             </button>
             <button type="button" class="cms-btn" data-messenger="WhatsApp" aria-checked="false" role="radio">
               <span class="cms-icon wa">
@@ -1037,7 +1036,6 @@
                 </svg>
               </span>
               <span class="cms-name">WhatsApp</span>
-              <span class="cms-speed-time">+7 909 444-26-17</span>
             </button>
             <button type="button" class="cms-btn" data-messenger="VK" aria-checked="false" role="radio">
               <span class="cms-icon vk">
@@ -1046,7 +1044,6 @@
                 </svg>
               </span>
               <span class="cms-name">ВКонтакте</span>
-              <span class="cms-speed-time">vk.ru/volodya_v_v</span>
             </button>
           </div>
           <div class="checkout-messenger-hint" id="checkoutMessengerHint">
@@ -1307,7 +1304,7 @@
   </div>
 
   <!-- Scripts -->
-  <script src="assets/data/perfumes.js?v=20261128_v2"></script>
-  <script src="assets/js/app.js?v=20261128_v3"></script>
+  <script src="assets/data/perfumes.js?v=20261128_v4"></script>
+  <script src="assets/js/app.js?v=20261128_v4"></script>
 </body>
 </html>

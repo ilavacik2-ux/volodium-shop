@@ -5989,6 +5989,15 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
 /* ==========================================================================
    Slide-Over Cart Drawer & Instant Checkout Modal
    ========================================================================== */
+html.cart-open,
+body.cart-open {
+  position: fixed !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  touch-action: none !important;
+}
+
 .cart-drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -5999,8 +6008,8 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--transition-smooth);
-  overscroll-behavior: contain;
-  touch-action: none;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
 }
 
 .cart-drawer-backdrop.active {
@@ -6427,6 +6436,27 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.22);
 }
 
+.btn-cart-alt-link {
+  background: none;
+  border: none;
+  padding: 0.45rem 0.5rem 0.1rem;
+  margin: 0.35rem auto 0;
+  display: block;
+  font-family: inherit;
+  font-size: 0.76rem;
+  color: #7A726D;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.2s ease;
+  width: 100%;
+  text-align: center;
+}
+
+.btn-cart-alt-link:hover {
+  color: var(--bordo-primary, #812020);
+}
+
 /* ==========================================================================
    Checkout Modal Form
    ========================================================================== */
@@ -6563,10 +6593,7 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
 }
 
 .ccs-badge-sub {
-  font-size: 0.62rem;
-  color: #8E8E93;
-  font-weight: 500;
-  white-space: nowrap;
+  display: none !important;
 }
 
 .ccs-instant-note {
@@ -6693,16 +6720,7 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
 }
 
 .cms-speed-time {
-  font-size: 0.68rem;
-  color: #8E8E93;
-  font-weight: 500;
-  line-height: 1.1;
-  text-align: center;
-}
-
-.cms-btn.active .cms-speed-time {
-  color: #812020;
-  font-weight: 600;
+  display: none !important;
 }
 
 .cms-badge {
@@ -15303,7 +15321,7 @@ body.hero-cinematic-active .header .trigger-cart svg {
   .acc-bg-analogs {
     background:
       linear-gradient(to right, #18110B 0%, rgba(24, 17, 11, 0.88) 42%, rgba(24, 17, 11, 0.3) 70%, rgba(24, 17, 11, 0) 100%),
-      url('../images/perfumes/cat_analogs_clean.jpg?v=20261128_v2') right center / cover no-repeat !important;
+      url('../images/perfumes/cat_analogs_clean.jpg?v=20261128_v4') right center / cover no-repeat !important;
   }
 
   .acc-panel.acc-panel-boxes {

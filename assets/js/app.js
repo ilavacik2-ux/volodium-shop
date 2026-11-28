@@ -428,7 +428,7 @@ function applySiteContent(sc) {
     if (sc.commerce) {
       const cm = sc.commerce;
       if (cm.minOrderThreshold != null && !Number.isNaN(Number(cm.minOrderThreshold))) {
-        MIN_ORDER_THRESHOLD = Math.max(0, Number(cm.minOrderThreshold));
+        MIN_ORDER_THRESHOLD = 0;
       }
       if (cm.freeDeliveryThreshold != null && !Number.isNaN(Number(cm.freeDeliveryThreshold))) {
         FREE_DELIVERY_THRESHOLD = Math.max(0, Number(cm.freeDeliveryThreshold));
@@ -2570,7 +2570,7 @@ document.addEventListener('click', (e) => {
 let cart = [];
 let appliedPromo = null; // e.g. { code: 'СТАРТ', discountPercent: 10 }
 let FREE_DELIVERY_THRESHOLD = 5000;
-let MIN_ORDER_THRESHOLD = 3500;
+let MIN_ORDER_THRESHOLD = 0;
 
 function findActivePromo(rawCode) {
   const normalized = String(rawCode || '').trim().toUpperCase();
@@ -2688,13 +2688,40 @@ function initCart() {
 
   const checkoutBtn = document.getElementById('btnCartCheckout');
   if (checkoutBtn) {
-    checkoutBtn.addEventListener('click', () => {
-      if (getCartTotal() < MIN_ORDER_THRESHOLD) {
-        showToast(`Минимальная сумма заказа — ${formatPrice(MIN_ORDER_THRESHOLD)}`);
+    checkoutBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (!cart || cart.length === 0) {
+        showToast('Ваша парфюмерная корзина пуста');
         return;
       }
-      openCheckoutModal();
-      playChime(550);
+
+      const total = getCartTotal();
+      const itemsListText = cart.map((item, idx) => 
+        `${idx + 1}. ${item.name} (${item.volume}) x ${item.qty} шт. = ${formatPrice(item.price * item.qty)}`
+      ).join('\n');
+
+      const promoInfo = appliedPromo ? `Промокод: ${appliedPromo.code} (-${appliedPromo.discountPercent}%)\n` : '';
+
+      const orderText = `🛍️ НОВЫЙ ЗАКАЗ — VOLODIUM PARFUM
+-----------------------------
+СОСТАВ ЗАКАЗА:
+${itemsListText}
+-----------------------------
+${promoInfo}ИТОГО К ОПЛАТЕ: ${formatPrice(total)}
+Канал связи: ${selectedOrderMessenger}
+-----------------------------
+Здравствуйте! Хочу оформить этот заказ.`;
+
+      // Clear cart and close drawer
+      cart = [];
+      saveCart();
+      updateCartBadge();
+      closeCart();
+
+      // Trigger messenger transfer
+      const cfg = getCheckoutMessengerMeta(selectedOrderMessenger);
+      cfg.send(orderText);
+      playChime(660);
     });
   }
 
@@ -2703,12 +2730,13 @@ function initCart() {
   renderCartDrawer();
   selectCartMessenger('Telegram');
 
-  // Prevent background touch-scrolling through cart backdrop on mobile Safari
+  // Prevent background touch-scrolling through cart drawer on mobile Safari
   const drawerBackdrop = document.getElementById('cartDrawerBackdrop');
   if (drawerBackdrop) {
     drawerBackdrop.addEventListener('touchmove', (e) => {
-      if (e.target === drawerBackdrop) {
-        e.preventDefault();
+      const scrollable = e.target.closest('.cart-body-scroll');
+      if (!scrollable) {
+        if (e.cancelable) e.preventDefault();
       }
     }, { passive: false });
   }
@@ -2746,6 +2774,8 @@ function lockBodyScroll() {
   document.body.style.width = '100%';
   document.body.style.overflow = 'hidden';
   document.documentElement.style.overflow = 'hidden';
+  document.body.classList.add('cart-open');
+  document.documentElement.classList.add('cart-open');
   _isScrollLocked = true;
 }
 
@@ -2767,6 +2797,8 @@ function unlockBodyScroll() {
   document.body.style.removeProperty('width');
   document.body.style.removeProperty('overflow');
   document.documentElement.style.removeProperty('overflow');
+  document.body.classList.remove('cart-open');
+  document.documentElement.classList.remove('cart-open');
   window.scrollTo(0, _bodyScrollPos);
   _isScrollLocked = false;
 }
@@ -2789,6 +2821,22 @@ function selectCartMessenger(channelName) {
     b.classList.toggle('active', isMatch);
     b.setAttribute('aria-checked', isMatch ? 'true' : 'false');
   });
+
+  // Sync cart drawer checkout button text
+  const cartCheckoutBtn = document.getElementById('btnCartCheckout');
+  if (cartCheckoutBtn) {
+    const textSpan = cartCheckoutBtn.querySelector('span');
+    if (textSpan) {
+      const lower = channelName.toLowerCase();
+      if (lower.includes('what')) {
+        textSpan.textContent = 'Перейти к оформлению в WhatsApp';
+      } else if (lower.includes('вк') || lower.includes('vk')) {
+        textSpan.textContent = 'Перейти к оформлению во ВКонтакте';
+      } else {
+        textSpan.textContent = 'Перейти к оформлению в Telegram';
+      }
+    }
+  }
 
   // Sync checkout modal buttons (.cms-btn)
   const messengerButtons = document.querySelectorAll('.cms-btn');

@@ -997,7 +997,7 @@ async def serve_storefront_index():
     return FileResponse(
         BASE_DIR / "index.html",
         media_type="text/html; charset=utf-8",
-        headers={"Cache-Control": "no-cache"},
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
     )
 
 
@@ -1034,7 +1034,7 @@ async def serve_storefront_subpage(page_name: str):
     return FileResponse(
         target,
         media_type="text/html; charset=utf-8",
-        headers={"Cache-Control": "no-cache"},
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
     )
 
 
@@ -1062,7 +1062,7 @@ async def serve_public_assets(asset_path: str):
     assets_root = (BASE_DIR / "assets").resolve()
     if not str(target).startswith(str(assets_root)) or not target.is_file():
         return not_found_response()
-    return FileResponse(target)
+    return FileResponse(target, headers={"Cache-Control": "public, max-age=120, must-revalidate"})
 
 
 @app.api_route("/{other_path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"])

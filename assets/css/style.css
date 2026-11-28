@@ -5020,13 +5020,15 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transform: rotate(-2.3deg);
+  transform: rotate(-1.5deg);
+  transform-origin: center center;
   font-family: 'Caveat', cursive, -apple-system, sans-serif;
   color: #1A1A24;
   user-select: none;
   filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.45));
   pointer-events: auto;
   cursor: pointer;
+  overflow: visible;
 }
 
 /* Mobile version: inside .lcc-mobile-frame above Vladimir's head */
@@ -5040,7 +5042,7 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
   box-sizing: border-box;
 }
 
-/* Desktop version: inside .luxury-concierge-card above Vladimir's head on right */
+/* Desktop version: inside .luxury-concierge-card elevated safely above Vladimir's head */
 .vao-desktop {
   display: none;
 }
@@ -5049,10 +5051,10 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
   .vao-desktop {
     display: flex;
     position: absolute;
-    top: 5.5%;
-    right: 6%;
+    top: clamp(0.6rem, 1.2vw, 1.4rem);
+    right: clamp(1.2rem, 3.2vw, 3.6rem);
     width: auto;
-    max-width: 600px;
+    max-width: 620px;
     padding-right: 1.5rem;
     box-sizing: border-box;
     z-index: 10;
@@ -5067,27 +5069,28 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
   justify-content: center;
   white-space: nowrap;
   font-weight: 700;
-  line-height: 1.28;
+  line-height: 1.38;
   font-size: clamp(1.12rem, 4.2vw, 1.48rem);
   letter-spacing: 0.01em;
-  padding-right: 0.6rem;
+  padding: 0.25rem 0.8rem;
   box-sizing: border-box;
+  overflow: visible;
 }
 
 .vao-desktop .vao-line {
-  font-size: clamp(1.3rem, 2.05vw, 1.75rem);
-  padding-right: 1rem;
+  font-size: clamp(1.25rem, 1.95vw, 1.68rem);
+  padding: 0.25rem 1rem;
 }
 
 .vao-line-1 {
-  margin-bottom: 0.18rem;
+  margin-bottom: 0.15rem;
 }
 
 .vao-word {
   display: inline-block;
   margin-right: 0.32em;
   opacity: 0;
-  clip-path: inset(0 100% 0 0);
+  clip-path: inset(-25px 100% -25px -12px);
   transform: translateY(2px);
   will-change: clip-path, opacity, transform;
   text-shadow: 0 0.5px 1px rgba(26, 26, 36, 0.22);
@@ -5114,7 +5117,7 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
 @keyframes vaoWriteWord {
   0% {
     opacity: 0;
-    clip-path: inset(0 100% 0 0);
+    clip-path: inset(-25px 100% -25px -12px);
     transform: translateY(2px);
   }
   15% {
@@ -5122,7 +5125,7 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
   }
   100% {
     opacity: 1;
-    clip-path: inset(0 -16px 0 0); /* -16px ensures last letter 'ю' and swash are NEVER cut off */
+    clip-path: inset(-25px -25px -25px -12px); /* Negative margins guarantee ascenders ('в', 'б') and flourishes are never cut off */
     transform: translateY(0);
   }
 }

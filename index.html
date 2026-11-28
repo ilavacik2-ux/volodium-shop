@@ -23,7 +23,7 @@
   <!-- Google Fonts: Cinzel (Imperial Roman Serifs), Bodoni Moda, Cormorant Garamond & Inter Tight -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,600;1,6..96,400;1,6..96,500&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Herr+Von+Muellerhoff&family=Italianno&family=Inter+Tight:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,600;1,6..96,400;1,6..96,500&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Herr+Von+Muellerhoff&family=Italianno&family=Caveat:wght@600;700&family=Inter+Tight:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
 
   <!-- Critical Splash Screen Protection & Light Luxury Typography -->
   <style>
@@ -47,7 +47,7 @@
 
   <script>try{var p=new URLSearchParams(window.location.search);if(!p.has('intro')&&!p.has('replay')&&(sessionStorage.getItem('vp_intro_seen')==='1'||(window.location.hash&&window.location.hash!=='#intro'))){document.documentElement.classList.remove('intro-active');}}catch(e){}</script>
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="assets/css/style.css?v=20261128_v4">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261128_v5">
   <link rel="canonical" href="https://volodiumparfum.ru/">
 </head>
 <body class="intro-active">
@@ -478,6 +478,18 @@
   <!-- Custom Scent Finding: Haute Parfumerie Personal Search Service (Clean Editorial Split) -->
   <section class="custom-order-section is-fullbleed" id="custom-scent" aria-label="Персональный поиск ароматов">
     <div class="luxury-concierge-card is-fullbleed">
+      <!-- Desktop Autograph Overlay (positioned above Vladimir on PC) -->
+      <div class="vladimir-autograph-overlay vao-desktop" id="vladimirDesktopAutograph" aria-label="Меня зовут Владимир Вацик, и я влюбляю людей в парфюмерию" title="Нажмите, чтобы повторить анимацию">
+        <div class="vao-line vao-line-1">
+          <span class="vao-text">Меня зовут Владимир Вацик,</span>
+          <span class="vao-pen" aria-hidden="true"></span>
+        </div>
+        <div class="vao-line vao-line-2">
+          <span class="vao-text">и я влюбляю людей в парфюмерию</span>
+          <span class="vao-pen" aria-hidden="true"></span>
+        </div>
+      </div>
+
       <div class="lcc-fullbleed-inner">
         <!-- Main Body: Left Content + Right Founder Visual -->
         <div class="lcc-main-body">
@@ -502,8 +514,18 @@
 
           <!-- Mobile Portrait Card (Visible only on mobile/tablet where full-bleed desktop background scales down) -->
           <div class="lcc-mobile-portrait-stage">
-            <div class="lcc-mobile-frame">
+            <div class="lcc-mobile-frame" id="vladimirPortraitFrame" title="Нажмите, чтобы повторить анимацию">
               <img src="assets/images/custom_scent_vladimir_mobile.jpg" alt="Владимир Вацик с фирменным боксом Volodium" class="lcc-mobile-img" loading="lazy" width="1200" height="1579">
+              <div class="vladimir-autograph-overlay vao-mobile" id="vladimirAutograph" aria-label="Меня зовут Владимир Вацик, и я влюбляю людей в парфюмерию">
+                <div class="vao-line vao-line-1">
+                  <span class="vao-text">Меня зовут Владимир Вацик,</span>
+                  <span class="vao-pen" aria-hidden="true"></span>
+                </div>
+                <div class="vao-line vao-line-2">
+                  <span class="vao-text">и я влюбляю людей в парфюмерию</span>
+                  <span class="vao-pen" aria-hidden="true"></span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1067,7 +1089,7 @@
 
   <!-- Scripts -->
   <script src="assets/data/perfumes.js?v=20261128_v4"></script>
-  <script src="assets/js/app.js?v=20261128_v4"></script>
+  <script src="assets/js/app.js?v=20261128_v5"></script>
 
   <!-- Accordion Interaction Script -->
   <script>

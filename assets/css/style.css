@@ -21,6 +21,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Caveat';
+  src: url('../fonts/Caveat.ttf') format('truetype');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   /* Authentic Brand Palette (From Vladimir Vacik's Business Card & Gift Packaging) */
@@ -5000,6 +5008,183 @@ body.hero-cinematic-active .menu-toggle-btn .burger-line {
   }
   .hgb-desc {
     font-size: 0.77rem;
+  }
+}
+
+/* ==========================================================================
+   Vladimir Authentic Handwriting Overlay & Real-time Stroke Animation
+   ========================================================================== */
+.vladimir-autograph-overlay {
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-2.3deg);
+  font-family: 'Caveat', cursive, -apple-system, sans-serif;
+  color: #1A1A24;
+  user-select: none;
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.45));
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Mobile version: inside .lcc-mobile-frame above Vladimir's head */
+.vao-mobile {
+  position: absolute;
+  top: 6.5%;
+  left: 4%;
+  right: 4%;
+  width: auto;
+}
+
+/* Desktop version: inside .luxury-concierge-card above Vladimir's head on right */
+.vao-desktop {
+  display: none;
+}
+
+@media (min-width: 992px) {
+  .vao-desktop {
+    display: flex;
+    position: absolute;
+    top: 5.5%;
+    right: 8%;
+    width: clamp(380px, 32vw, 540px);
+  }
+}
+
+.vao-line {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  font-weight: 700;
+  line-height: 1.25;
+  font-size: clamp(1.22rem, 5vw, 1.75rem);
+  letter-spacing: 0.01em;
+}
+
+.vao-desktop .vao-line {
+  font-size: clamp(1.4rem, 2.3vw, 1.95rem);
+}
+
+.vao-line-1 {
+  margin-bottom: 0.15rem;
+}
+
+.vao-text {
+  display: block;
+  clip-path: inset(0 100% 0 0);
+  will-change: clip-path;
+  text-shadow: 0 0.5px 1px rgba(26, 26, 36, 0.25);
+}
+
+.vao-pen {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 14px;
+  height: 14px;
+  margin-top: -8px;
+  margin-left: -2px;
+  pointer-events: none;
+  opacity: 0;
+  will-change: left, transform, opacity;
+  z-index: 6;
+}
+
+.vao-pen::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1A1A24;
+  box-shadow: 0 0 6px rgba(26, 26, 36, 0.6);
+  bottom: 2px;
+  left: 2px;
+}
+
+.vao-pen::before {
+  content: '';
+  position: absolute;
+  width: 2px;
+  height: 10px;
+  background: linear-gradient(to top, #1A1A24, rgba(26, 26, 36, 0.3));
+  transform: rotate(35deg);
+  bottom: 3px;
+  left: 4px;
+  transform-origin: bottom center;
+}
+
+/* Handwriting drawing animations */
+.is-writing .vao-line-1 .vao-text {
+  animation: vaoWriteLine 1.45s cubic-bezier(0.28, 0.05, 0.2, 1) 0.3s forwards;
+}
+
+.is-writing .vao-line-1 .vao-pen {
+  animation: vaoTracePen 1.45s cubic-bezier(0.28, 0.05, 0.2, 1) 0.3s forwards;
+}
+
+.is-writing .vao-line-2 .vao-text {
+  animation: vaoWriteLine 1.65s cubic-bezier(0.28, 0.05, 0.2, 1) 1.85s forwards;
+}
+
+.is-writing .vao-line-2 .vao-pen {
+  animation: vaoTracePen 1.65s cubic-bezier(0.28, 0.05, 0.2, 1) 1.85s forwards;
+}
+
+@keyframes vaoWriteLine {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  100% {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+@keyframes vaoTracePen {
+  0% {
+    left: 0%;
+    opacity: 0;
+    transform: translateY(0px) rotate(-10deg);
+  }
+  4% {
+    opacity: 1;
+  }
+  25% {
+    transform: translateY(-2px) rotate(-5deg);
+  }
+  50% {
+    transform: translateY(2px) rotate(-14deg);
+  }
+  75% {
+    transform: translateY(-1px) rotate(-8deg);
+  }
+  96% {
+    left: 100%;
+    opacity: 1;
+    transform: translateY(0px) rotate(-10deg);
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+.is-completed .vao-text {
+  clip-path: inset(0 0% 0 0) !important;
+}
+
+.is-completed .vao-pen {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vao-text {
+    clip-path: inset(0 0% 0 0) !important;
+  }
+  .vao-pen {
+    display: none !important;
   }
 }
 
@@ -13538,8 +13723,103 @@ body.hero-cinematic-active .nav-desktop .nav-link.is-active-page {
   transform: translateY(0) scale(1);
 }
 
+/* Product Cards Entrance & Staggered Content Reveal ("красивое появление при скролле") */
+.perfume-card,
+.aroma-box-card {
+  opacity: 0;
+  transform: translateY(26px) scale(0.98);
+  transition: opacity 0.62s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.62s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.25s ease;
+  transition-delay: var(--card-stagger, 0ms);
+  will-change: opacity, transform;
+}
+
+.perfume-card.is-revealed,
+.aroma-box-card.is-revealed {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  will-change: auto;
+}
+
+.perfume-card.is-revealed:hover {
+  transform: translateY(-5px) !important;
+  box-shadow: 0 16px 36px -8px rgba(35, 25, 20, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04) !important;
+}
+
+.aroma-box-card.is-revealed:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: 0 16px 40px -10px rgba(35, 27, 22, 0.1) !important;
+}
+
+/* Staggered micro-entrance for card inner details */
+.perfume-card .card-img-wrap img {
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: scale(0.96);
+}
+
+.perfume-card.is-revealed .card-img-wrap img {
+  transform: scale(1);
+}
+
+.perfume-card:hover .card-img-wrap img {
+  transform: scale(1.04);
+}
+
+.perfume-card .card-content,
+.perfume-card .card-footer {
+  opacity: 0;
+  transform: translateY(7px);
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.perfume-card.is-revealed .card-content {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: calc(var(--card-stagger, 0ms) + 60ms);
+}
+
+.perfume-card.is-revealed .card-footer {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: calc(var(--card-stagger, 0ms) + 110ms);
+}
+
+.aroma-box-card .aroma-box-img-wrap img {
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: scale(0.96);
+}
+
+.aroma-box-card.is-revealed .aroma-box-img-wrap img {
+  transform: scale(1);
+}
+
+.aroma-box-card:hover .aroma-box-img-wrap img {
+  transform: scale(1.04);
+}
+
+.aroma-box-card .aroma-box-info {
+  opacity: 0;
+  transform: translateY(7px);
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.aroma-box-card.is-revealed .aroma-box-info {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: calc(var(--card-stagger, 0ms) + 70ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .reveal-card {
+  .reveal-card,
+  .perfume-card,
+  .aroma-box-card,
+  .perfume-card .card-content,
+  .perfume-card .card-footer,
+  .aroma-box-card .aroma-box-info,
+  .perfume-card .card-img-wrap img,
+  .aroma-box-card .aroma-box-img-wrap img {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;

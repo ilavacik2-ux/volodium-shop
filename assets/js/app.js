@@ -659,6 +659,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initVolodiumDrawer();
   init3DTiltCards();
   initCardPlaqueAnimations();
+  initVladimirHandwritingAnimation();
+  initProductCardsAnimation();
   initFloatingBackTop();
   initSecretBoxesCarousel();
   initReviewsFilter();
@@ -1072,6 +1074,124 @@ function initCardPlaqueAnimations() {
 }
 
 /* ==========================================================================
+   1.5 Vladimir Authentic Handwriting Real-time Stroke Animation
+   ========================================================================== */
+function initVladimirHandwritingAnimation() {
+  const mobileAuto = document.getElementById('vladimirAutograph');
+  const desktopAuto = document.getElementById('vladimirDesktopAutograph');
+  const elements = [mobileAuto, desktopAuto].filter(Boolean);
+  if (!elements.length) return;
+
+  function triggerWrite(el) {
+    if (!el || el.classList.contains('is-writing') || el.classList.contains('is-completed')) return;
+    el.classList.add('is-writing');
+    setTimeout(() => {
+      el.classList.remove('is-writing');
+      el.classList.add('is-completed');
+    }, 3800);
+  }
+
+  function replayWrite(el) {
+    if (!el) return;
+    el.classList.remove('is-writing', 'is-completed');
+    void el.offsetWidth; // force reflow
+    el.classList.add('is-writing');
+    setTimeout(() => {
+      el.classList.remove('is-writing');
+      el.classList.add('is-completed');
+    }, 3800);
+  }
+
+  // Click / tap on frame or text to replay
+  const mobileFrame = document.getElementById('vladimirPortraitFrame');
+  if (mobileFrame) {
+    mobileFrame.style.cursor = 'pointer';
+    mobileFrame.addEventListener('click', () => {
+      replayWrite(mobileAuto);
+    });
+  }
+  if (desktopAuto) {
+    desktopAuto.style.cursor = 'pointer';
+    desktopAuto.addEventListener('click', () => {
+      replayWrite(desktopAuto);
+    });
+  }
+
+  if (typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    elements.forEach(el => el.classList.add('is-completed'));
+    return;
+  }
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        if (entry.target.id === 'custom-scent') {
+          elements.forEach(el => triggerWrite(el));
+        } else {
+          triggerWrite(entry.target);
+        }
+      }
+    });
+  }, {
+    threshold: 0.1,
+    rootMargin: '0px 0px -20px 0px'
+  });
+
+  elements.forEach(el => observer.observe(el));
+  const customSection = document.getElementById('custom-scent');
+  if (customSection) {
+    observer.observe(customSection);
+  }
+}
+
+/* ==========================================================================
+   1.6 Product Cards (Perfumes & Aroma Boxes) Scroll-Driven Staggered Reveal
+   ========================================================================== */
+let productCardsObserver = null;
+
+function initProductCardsAnimation() {
+  if (typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('.perfume-card, .aroma-box-card').forEach(c => c.classList.add('is-revealed'));
+    return;
+  }
+
+  if (!productCardsObserver) {
+    productCardsObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, {
+      threshold: 0.08,
+      rootMargin: '0px 0px -30px 0px'
+    });
+  }
+
+  attachProductCardObservers();
+}
+
+function attachProductCardObservers() {
+  if (typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('.perfume-card, .aroma-box-card').forEach(c => c.classList.add('is-revealed'));
+    return;
+  }
+
+  if (!productCardsObserver) {
+    initProductCardsAnimation();
+    return;
+  }
+
+  const unrevealed = document.querySelectorAll('.perfume-card:not(.is-revealed), .aroma-box-card:not(.is-revealed)');
+  unrevealed.forEach((card, idx) => {
+    const stagger = (idx % 4) * 65;
+    card.style.setProperty('--card-stagger', `${stagger}ms`);
+    productCardsObserver.observe(card);
+  });
+}
+
+/* ==========================================================================
    2. Catalog Engine with Filter, Volume Selector & Modals
    ========================================================================== */
 let currentCategory = 'all';
@@ -1476,6 +1596,8 @@ function renderCatalog(resetScroll = false) {
       });
     });
   });
+
+  attachProductCardObservers();
 }
 
 function renderAromaBoxes() {
@@ -1631,6 +1753,8 @@ function renderAromaBoxes() {
       });
     }
   });
+
+  attachProductCardObservers();
 }
 
 window.toggleAromaBoxesExpanded = function() {

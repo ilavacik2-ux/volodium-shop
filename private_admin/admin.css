@@ -2868,3 +2868,109 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   CUSTOMERS CRM, MAINTENANCE TOGGLE & TILDA IMPORTER
+   ========================================================================== */
+.vp-btn-maintenance {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  background: var(--card-bg, #1A1C24);
+  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+  color: var(--text-color, #FAF8F5);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.vp-btn-maintenance:hover {
+  border-color: rgba(197, 160, 89, 0.4);
+}
+
+.vp-btn-maintenance.active {
+  background: rgba(249, 115, 22, 0.15);
+  border-color: rgba(249, 115, 22, 0.5);
+  color: #FB923C;
+}
+
+.vp-maint-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22C55E;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+  display: inline-block;
+}
+
+.vp-btn-maintenance.active .vp-maint-dot {
+  background: #F97316;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.9);
+  animation: vpPulse 1.8s infinite;
+}
+
+@keyframes vpPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.2); }
+}
+
+.vp-discount-toggle-btn {
+  border: none;
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vp-discount-toggle-btn.available {
+  background: rgba(34, 197, 94, 0.15);
+  color: #22C55E;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.vp-discount-toggle-btn.used {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--vp-muted, #8E8A85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.vp-dropzone {
+  border: 2px dashed rgba(197, 160, 89, 0.35);
+  border-radius: 16px;
+  padding: 36px 20px;
+  text-align: center;
+  background: rgba(197, 160, 89, 0.03);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  margin-bottom: 20px;
+}
+
+.vp-dropzone:hover, .vp-dropzone.dragover {
+  border-color: #C5A059;
+  background: rgba(197, 160, 89, 0.08);
+}
+
+.vp-dropzone-icon {
+  font-size: 36px;
+  margin-bottom: 12px;
+}
+
+.vp-order-status-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.vp-status-new { background: rgba(59, 130, 246, 0.15); color: #60A5FA; }
+.vp-status-confirmed { background: rgba(197, 160, 89, 0.2); color: #E8D3A2; }
+.vp-status-shipped { background: rgba(168, 85, 247, 0.2); color: #C084FC; }
+.vp-status-completed { background: rgba(34, 197, 94, 0.15); color: #4ADE80; }
+.vp-status-cancelled { background: rgba(239, 68, 68, 0.15); color: #F87171; }
+

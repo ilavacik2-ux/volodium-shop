@@ -258,6 +258,11 @@
           <span>Аромабоксы &amp; Secret</span>
           <span class="vp-nav-badge" id="navBadgeBoxes">0</span>
         </button>
+        <button type="button" class="vp-nav-item" data-tab="customers">
+          <span class="vp-nav-ico">👥</span>
+          <span>Пользователи &amp; Заказы</span>
+          <span class="vp-nav-badge" id="navBadgeCustomers">0</span>
+        </button>
 
         <div class="vp-nav-group-label">Витрина и маркетинг</div>
         <button type="button" class="vp-nav-item" data-tab="storefront">
@@ -320,6 +325,11 @@
         </div>
 
         <div class="vp-topbar-actions">
+          <button type="button" class="vp-btn-maintenance" id="vpMaintenanceToggleBtn" title="Режим технических работ на сайте">
+            <span class="vp-maint-dot" id="vpMaintDot"></span>
+            <span id="vpMaintBtnLabel">Сайт онлайн</span>
+          </button>
+
           <button type="button" class="vp-icon-btn" id="vpThemeToggleBtn" title="Переключить тему (Пергамент / Velvet Noir)" aria-label="Сменить тему">
             <span id="vpThemeIcon">🌙</span>
           </button>
@@ -657,6 +667,86 @@
               <button type="button" class="vp-btn vp-btn-primary" id="vpAddBoxBtn">+ Новый аромабокс</button>
             </div>
             <div class="vp-boxes-admin-grid" id="vpAromaBoxesGrid"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             TAB: CUSTOMERS & ORDERS CRM
+             ================================================================ -->
+        <section class="vp-tab-panel" id="tab-customers">
+          <div class="vp-card" style="margin-bottom: 24px;">
+            <div class="vp-card-head">
+              <div>
+                <h3 class="vp-card-title">База покупателей &amp; Заказы CRM</h3>
+                <p>Все зарегистрированные клиенты, история заказов, контроль 1 скидки и импорт базы с Тильды.</p>
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button type="button" class="vp-btn vp-btn-primary" id="btnOpenTildaModal">
+                  <span>📥</span>
+                  <span>Импорт из Tilda (CSV / Excel)</span>
+                </button>
+                <button type="button" class="vp-btn vp-btn-secondary" id="btnRefreshCustomers">
+                  <span>🔄</span>
+                  <span>Обновить</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="vp-overview-kpi-grid" style="margin-top: 16px;">
+              <div class="vp-kpi-card">
+                <span class="vp-kpi-lbl">Всего клиентов в базе</span>
+                <strong class="vp-kpi-val" id="kpiTotalCustomers">0</strong>
+              </div>
+              <div class="vp-kpi-card">
+                <span class="vp-kpi-lbl">Покупателей с заказами</span>
+                <strong class="vp-kpi-val" id="kpiBuyersCount">0</strong>
+              </div>
+              <div class="vp-kpi-card">
+                <span class="vp-kpi-lbl">Всего оформлено заказов</span>
+                <strong class="vp-kpi-val" id="kpiTotalOrders">0</strong>
+              </div>
+              <div class="vp-kpi-card">
+                <span class="vp-kpi-lbl">Общая сумма заказов</span>
+                <strong class="vp-kpi-val" id="kpiTotalRevenue">0 ₽</strong>
+              </div>
+              <div class="vp-kpi-card">
+                <span class="vp-kpi-lbl">Скидок использовано</span>
+                <strong class="vp-kpi-val" id="kpiDiscountClaimed">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Search & Filter Bar -->
+          <div class="vp-card" style="margin-bottom: 24px;">
+            <div style="display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+              <div style="flex: 1; max-width: 440px; position: relative;">
+                <input type="text" id="custSearchInput" class="vp-input" placeholder="Поиск по Email, имени или телефону..." style="padding-left: 36px; width: 100%;">
+                <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.5;">🔍</span>
+              </div>
+              <div style="font-size: 13px; color: var(--text-muted);" id="custCountLabel">Показано: 0 клиентов</div>
+            </div>
+
+            <!-- Customers Table -->
+            <div class="vp-table-wrap" style="margin-top: 18px;">
+              <table class="vp-table">
+                <thead>
+                  <tr>
+                    <th style="width: 50px;">ID</th>
+                    <th>Клиент (Email / Имя)</th>
+                    <th>Телефон</th>
+                    <th style="text-align: center;">Заказов</th>
+                    <th style="text-align: right;">Сумма покупок</th>
+                    <th style="text-align: center;">Скидка на 1-й заказ</th>
+                    <th>Дата регистрации</th>
+                    <th style="text-align: right;">Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="customersTableBody">
+                  <tr><td colspan="8" style="text-align: center; padding: 32px; color: var(--text-muted);">Загрузка клиентов...</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -1702,6 +1792,82 @@
           </div>
         </div>
       </form>
+    </div>
+  <!-- ====================================================================
+       MODAL: CUSTOMER DETAIL & ORDERS HISTORY
+       ==================================================================== -->
+  <div class="vp-modal-backdrop" id="customerDetailModalBackdrop" hidden role="dialog" aria-modal="true">
+    <div class="vp-modal" style="max-width: 760px;">
+      <div class="vp-modal-header">
+        <h3 class="vp-modal-title" id="custDetailTitle">Карточка клиента</h3>
+        <button type="button" class="vp-modal-close" data-close-modal="customerDetailModalBackdrop" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="vp-modal-body" id="custDetailBody" style="padding: 24px;">
+        <!-- Dynamic content injected by admin.js -->
+      </div>
+      <div class="vp-modal-footer">
+        <button type="button" class="vp-btn vp-btn-outline" data-close-modal="customerDetailModalBackdrop">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: TILDA DATABASE IMPORTER (CSV & EXCEL)
+       ==================================================================== -->
+  <div class="vp-modal-backdrop" id="tildaImportModalBackdrop" hidden role="dialog" aria-modal="true">
+    <div class="vp-modal" style="max-width: 580px;">
+      <div class="vp-modal-header">
+        <h3 class="vp-modal-title">Импорт базы клиентов из Тильды</h3>
+        <button type="button" class="vp-modal-close" data-close-modal="tildaImportModalBackdrop" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="vp-modal-body" style="padding: 24px;">
+        <p style="font-size: 14px; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px;">
+          Загрузите файл экспорта контактов или заявок из Тильды (поддерживаются форматы <strong>.csv</strong> и <strong>.xlsx / .xls</strong>). Все новые клиенты будут занесены в базу данных.
+        </p>
+
+        <div class="vp-dropzone" id="tildaDropzone">
+          <div class="vp-dropzone-icon">📁</div>
+          <strong style="display: block; font-size: 15px; margin-bottom: 6px;">Перетащите файл сюда или нажмите для выбора</strong>
+          <span style="font-size: 13px; color: var(--text-muted);">CSV, Excel (.xlsx, .xls)</span>
+          <input type="file" id="tildaFileInput" accept=".csv, .xlsx, .xls, text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display: none;">
+        </div>
+
+        <div id="tildaSelectedFileNotice" style="display: none; padding: 12px 16px; background: rgba(197, 160, 89, 0.1); border-radius: 10px; font-size: 14px; margin-bottom: 16px;">
+          Выбран файл: <strong id="tildaSelectedFileName"></strong>
+        </div>
+
+        <div id="tildaImportResults" style="display: none; padding: 16px; border-radius: 12px; margin-bottom: 16px;"></div>
+      </div>
+      <div class="vp-modal-footer">
+        <button type="button" class="vp-btn vp-btn-outline" data-close-modal="tildaImportModalBackdrop">Отмена</button>
+        <button type="button" class="vp-btn vp-btn-primary" id="btnSubmitTildaImport" disabled>Начать импорт</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: MAINTENANCE MODE TOGGLE
+       ==================================================================== -->
+  <div class="vp-modal-backdrop" id="maintenanceModalBackdrop" hidden role="dialog" aria-modal="true">
+    <div class="vp-modal" style="max-width: 520px;">
+      <div class="vp-modal-header">
+        <h3 class="vp-modal-title">Режим технических работ</h3>
+        <button type="button" class="vp-modal-close" data-close-modal="maintenanceModalBackdrop" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="vp-modal-body" style="padding: 24px;">
+        <p style="font-size: 14px; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px;" id="maintModalDesc">
+          При включении режима технических работ обычные посетители сайта увидят фирменную заглушку и не смогут оформлять заказы. Вы как администратор сможете просматривать сайт и админку без ограничений.
+        </p>
+
+        <div class="vp-field-group">
+          <label class="vp-label" for="maintCustomMsgInput">Сообщение для клиентов (необязательно)</label>
+          <input type="text" id="maintCustomMsgInput" class="vp-input" placeholder="На сайте ведутся плановые работы. Скоро вернемся!">
+        </div>
+      </div>
+      <div class="vp-modal-footer">
+        <button type="button" class="vp-btn vp-btn-outline" data-close-modal="maintenanceModalBackdrop">Отмена</button>
+        <button type="button" class="vp-btn vp-btn-primary" id="btnConfirmMaintenanceToggle">Применить</button>
+      </div>
     </div>
   </div>
 

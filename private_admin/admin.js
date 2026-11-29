@@ -54,6 +54,7 @@
     perfumes: ['Каталог духов', 'Редактирование ароматов, фотографий, сезонности и цен по объёмам'],
     pricing: ['Переоценка +% / -%', 'Массовое изменение цен в процентах с предпросмотром и откатом'],
     boxes: ['Аромабоксы & Secret Box', 'Управление тематическими наборами и 3 уровнями Secret Box'],
+    customers: ['Пользователи & Заказы CRM', 'База покупателей, история заказов, контроль 1 скидки и импорт из Тильды'],
     storefront: ['Главная витрина', 'Первый экран Hero, бегущая строка УТП, блок подбора и заставка'],
     reviews: ['Отзывы и распаковки', 'Реальные отзывы клиентов, фото распаковок и настройка кадрирования'],
     consultation: ['Консультации & Сертификаты', 'Онлайн-подбор, встреча с чемоданом в Москве и подарочные сертификаты'],
@@ -329,6 +330,8 @@
 
     if (tabId === 'security') {
       loadSecurityTab();
+    } else if (tabId === 'customers') {
+      loadCustomersTab();
     } else if (tabId === 'audit') {
       loadAuditTable();
     } else if (tabId === 'storefront') {
@@ -532,6 +535,9 @@
     renderAuditPopover();
     if (state.activeTab === 'audit') renderAuditTable(state.auditLogs);
     if (state.activeTab === 'security') loadSecurityTab();
+    if (state.activeTab === 'customers') loadCustomersTab();
+    syncMaintenanceStatus();
+    loadCustomersBadge();
   }
 
   // ==========================================================================
@@ -1720,6 +1726,464 @@
   }
 
   // ==========================================================================
+  // TAB: CUSTOMERS & ORDERS CRM
+  // ==========================================================================
+  let currentCustomers = [];
+  let custSearchDebounceTimer = null;
+
+  async function loadCustomersBadge() {
+    try {
+      const data = await apiFetch('/api/admin/customers');
+      if ($('navBadgeCustomers') && data.total_customers != null) {
+        $('navBadgeCustomers').textContent = String(data.total_customers);
+      }
+    } catch (_) {}
+  }
+
+  async function loadCustomersTab(search = '') {
+    const tbody = $('customersTableBody');
+    if (!tbody) return;
+
+    try {
+      const url = search ? `/api/admin/customers?search=${encodeURIComponent(search)}` : '/api/admin/customers';
+      const data = await apiFetch(url);
+      currentCustomers = data.customers || [];
+
+      // Update KPI
+      if ($('kpiTotalCustomers')) $('kpiTotalCustomers').textContent = String(data.total_customers ?? currentCustomers.length);
+      if ($('kpiBuyersCount')) $('kpiBuyersCount').textContent = String(data.buyers_count ?? 0);
+      if ($('kpiTotalOrders')) $('kpiTotalOrders').textContent = String(data.total_orders ?? 0);
+      if ($('kpiTotalRevenue')) $('kpiTotalRevenue').textContent = formatRub(data.total_revenue ?? 0);
+      if ($('kpiDiscountClaimed')) $('kpiDiscountClaimed').textContent = String(data.discount_claimed_count ?? 0);
+      if ($('navBadgeCustomers')) $('navBadgeCustomers').textContent = String(data.total_customers ?? currentCustomers.length);
+      if ($('custCountLabel')) $('custCountLabel').textContent = `Показано: ${currentCustomers.length} клиентов`;
+
+      renderCustomersTable(currentCustomers);
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--danger, #ff4d4f);">${esc(err.message)}</td></tr>`;
+    }
+  }
+
+  function renderCustomersTable(customers) {
+    const tbody = $('customersTableBody');
+    if (!tbody) return;
+
+    if (!customers || customers.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 32px; color: var(--text-muted);">Покупатели не найдены</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = customers.map((c) => {
+      const discBtn = c.discount_used
+        ? `<button type="button" class="vp-discount-toggle-btn used" data-cust-id="${c.id}" data-action="toggle-discount" title="Нажмите, чтобы разблокировать скидку 10%">Использована</button>`
+        : `<button type="button" class="vp-discount-toggle-btn available" data-cust-id="${c.id}" data-action="toggle-discount" title="Нажмите, чтобы отметить скидку как использованную">Доступна (-10%)</button>`;
+
+      const tildaBadge = c.tilda_id ? `<span style="font-size:10px; background:rgba(197,160,89,0.15); color:var(--gold, #C5A059); padding:2px 6px; border-radius:4px; margin-left:4px;">Tilda</span>` : '';
+
+      return `
+        <tr>
+          <td><span style="font-size:12px; color:var(--text-muted); font-family:var(--font-mono, monospace);">#${c.id}</span></td>
+          <td>
+            <strong>${esc(c.name || 'Клиент')}</strong>${tildaBadge}<br>
+            <span style="font-size:12px; color:var(--text-muted);">${esc(c.email)}</span>
+          </td>
+          <td>${esc(c.phone || '—')}</td>
+          <td style="text-align:center;"><span class="vp-chip-btn">${c.orders_count || 0}</span></td>
+          <td style="text-align:right; font-weight:600;">${formatRub(c.total_spent || 0)}</td>
+          <td style="text-align:center;">${discBtn}</td>
+          <td style="font-size:13px; color:var(--text-muted);">${c.created_at ? c.created_at.slice(0, 10) : '—'}</td>
+          <td style="text-align:right;">
+            <button type="button" class="vp-btn vp-btn-outline vp-btn-sm" data-action="view-orders" data-cust-id="${c.id}">
+              Заказы (${c.orders_count || 0})
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function openCustomerDetail(customerId) {
+    openModal('customerDetailModalBackdrop');
+    const title = $('custDetailTitle');
+    const body = $('custDetailBody');
+    if (title) title.textContent = `Загрузка данных клиента #${customerId}...`;
+    if (body) body.innerHTML = '<div style="text-align:center; padding:30px; color:var(--text-muted);">Загрузка...</div>';
+
+    try {
+      const data = await apiFetch(`/api/admin/customers/${customerId}`);
+      const c = data.customer;
+      const orders = data.orders || [];
+
+      if (title) title.textContent = `Клиент: ${c.email}`;
+
+      const discBtn = c.discount_used
+        ? `<button type="button" class="vp-discount-toggle-btn used" data-cust-id="${c.id}" data-action="toggle-discount-modal">Использована (нажмите для сброса)</button>`
+        : `<button type="button" class="vp-discount-toggle-btn available" data-cust-id="${c.id}" data-action="toggle-discount-modal">Доступна (-10%)</button>`;
+
+      let ordersHtml = '';
+      if (orders.length === 0) {
+        ordersHtml = '<p style="color:var(--text-muted); padding:16px 0; font-size:14px;">У этого клиента пока нет оформленных заказов.</p>';
+      } else {
+        ordersHtml = `
+          <div class="vp-table-wrap" style="margin-top:14px; max-height:360px; overflow-y:auto;">
+            <table class="vp-table vp-table-compact">
+              <thead>
+                <tr>
+                  <th>Номер заказа</th>
+                  <th>Дата</th>
+                  <th>Состав заказа</th>
+                  <th>Скидка</th>
+                  <th>Сумма</th>
+                  <th>Статус</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${orders.map(o => {
+                  let itemsParsed = [];
+                  try {
+                    itemsParsed = typeof o.items === 'string' ? JSON.parse(o.items) : (o.items || []);
+                  } catch (_) {
+                    itemsParsed = [];
+                  }
+                  const itemsSummary = itemsParsed.map(it => `${esc(it.title || it.name || 'Товар')} (${esc(it.volume || '')}) × ${it.quantity || 1}`).join('<br>') || '—';
+
+                  const statuses = [
+                    { val: 'new', label: 'Новый' },
+                    { val: 'confirmed', label: 'Подтверждён' },
+                    { val: 'shipped', label: 'Отправлен' },
+                    { val: 'completed', label: 'Выполнен' },
+                    { val: 'cancelled', label: 'Отменён' },
+                  ];
+
+                  const statusOptions = statuses.map(s => `
+                    <option value="${s.val}" ${o.status === s.val ? 'selected' : ''}>${s.label}</option>
+                  `).join('');
+
+                  return `
+                    <tr>
+                      <td><strong>${esc(o.order_number)}</strong></td>
+                      <td style="font-size:12px; color:var(--text-muted);">${o.created_at ? o.created_at.slice(0, 16).replace('T', ' ') : '—'}</td>
+                      <td style="font-size:12px; line-height:1.4;">${itemsSummary}</td>
+                      <td style="font-size:12px; color:${o.discount_amount > 0 ? 'var(--gold, #C5A059)' : 'var(--text-muted)'};">
+                        ${o.discount_amount > 0 ? `-${formatRub(o.discount_amount)}` : '0 ₽'}
+                      </td>
+                      <td style="font-weight:600;">${formatRub(o.total_amount)}</td>
+                      <td>
+                        <select class="vp-order-status-select vp-input" data-order-id="${o.id}" style="padding:4px 8px; font-size:12px; height:auto; width:auto;">
+                          ${statusOptions}
+                        </select>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      body.innerHTML = `
+        <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border, rgba(255,255,255,0.1)); border-radius:12px; padding:16px; margin-bottom:20px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px; font-size:13px;">
+            <div>
+              <span style="color:var(--text-muted); display:block; font-size:11px;">ИМЯ</span>
+              <strong>${esc(c.name || 'Не указано')}</strong>
+            </div>
+            <div>
+              <span style="color:var(--text-muted); display:block; font-size:11px;">EMAIL</span>
+              <strong>${esc(c.email)}</strong>
+            </div>
+            <div>
+              <span style="color:var(--text-muted); display:block; font-size:11px;">ТЕЛЕФОН</span>
+              <strong>${esc(c.phone || 'Не указан')}</strong>
+            </div>
+            <div>
+              <span style="color:var(--text-muted); display:block; font-size:11px;">СКИДКА НА 1-Й ЗАКАЗ</span>
+              <div style="margin-top:4px;" id="modalDiscountToggleWrap">${discBtn}</div>
+            </div>
+          </div>
+          ${c.tilda_id ? `<div style="margin-top:10px; font-size:12px; color:var(--text-muted);">Импортирован из Tilda ID: ${esc(c.tilda_id)}</div>` : ''}
+        </div>
+
+        <h4 style="margin:0 0 8px 0; font-size:15px;">История заказов (${orders.length})</h4>
+        ${ordersHtml}
+      `;
+
+      // Bind status select change
+      qsa('.vp-order-status-select', body).forEach(sel => {
+        sel.addEventListener('change', async () => {
+          const orderId = sel.dataset.orderId;
+          const newStatus = sel.value;
+          try {
+            await apiFetch(`/api/admin/orders/${orderId}/status`, {
+              method: 'PATCH',
+              body: JSON.stringify({ status: newStatus }),
+            });
+            showToast(`Статус заказа обновлен: ${sel.options[sel.selectedIndex].text}`, 'ok');
+          } catch (err) {
+            showToast(err.message, 'err');
+          }
+        });
+      });
+
+      // Bind modal discount toggle
+      const modalDiscBtn = qs('[data-action="toggle-discount-modal"]', body);
+      if (modalDiscBtn) {
+        modalDiscBtn.addEventListener('click', async () => {
+          try {
+            const res = await apiFetch(`/api/admin/customers/${c.id}/toggle-discount`, { method: 'POST' });
+            showToast(res.message || 'Статус скидки изменён', 'ok');
+            openCustomerDetail(c.id);
+            loadCustomersTab($('custSearchInput') ? $('custSearchInput').value.trim() : '');
+          } catch (err) {
+            showToast(err.message, 'err');
+          }
+        });
+      }
+    } catch (err) {
+      if (body) body.innerHTML = `<p style="color:var(--danger, #ff4d4f);">${esc(err.message)}</p>`;
+    }
+  }
+
+  // --- Maintenance Mode Controller ---
+  let isMaintenanceActive = false;
+  let currentMaintenanceMessage = '';
+
+  async function syncMaintenanceStatus() {
+    try {
+      const data = await apiFetch('/api/admin/maintenance');
+      isMaintenanceActive = !!data.maintenance_mode;
+      currentMaintenanceMessage = data.custom_message || '';
+
+      const btn = $('vpMaintenanceToggleBtn');
+      const lbl = $('vpMaintLabel');
+      if (btn) {
+        btn.classList.toggle('active', isMaintenanceActive);
+      }
+      if (lbl) {
+        lbl.textContent = isMaintenanceActive ? 'Техобслуживание' : 'Сайт онлайн';
+      }
+      return data;
+    } catch (_) {
+      // In static or offline mode
+      return { maintenance_mode: false };
+    }
+  }
+
+  function bindMaintenanceEvents() {
+    const toggleBtn = $('vpMaintenanceToggleBtn');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', async () => {
+        const data = await syncMaintenanceStatus();
+        const desc = $('maintModalDesc');
+        const confirmBtn = $('btnConfirmMaintenanceToggle');
+        const msgInput = $('maintCustomMsgInput');
+
+        if (msgInput) {
+          msgInput.value = data.custom_message || '';
+        }
+
+        if (isMaintenanceActive) {
+          if (desc) desc.innerHTML = 'Сайт сейчас <strong>закрыт на технические работы</strong>. Обычные посетители видят страницу заглушки.<br><br>Нажмите кнопку ниже, чтобы вернуть сайт в онлайн.';
+          if (confirmBtn) {
+            confirmBtn.textContent = 'Открыть сайт для посетителей';
+            confirmBtn.className = 'vp-btn vp-btn-primary';
+          }
+        } else {
+          if (desc) desc.innerHTML = 'При включении режима технических работ обычные посетители сайта увидят фирменную заглушку и не смогут делать заказы.<br><br>Вы как администратор продолжите иметь полный доступ к сайту и панели управления.';
+          if (confirmBtn) {
+            confirmBtn.textContent = 'Закрыть сайт на техобслуживание';
+            confirmBtn.className = 'vp-btn vp-btn-danger';
+          }
+        }
+
+        openModal('maintenanceModalBackdrop');
+      });
+    }
+
+    const confirmBtn = $('btnConfirmMaintenanceToggle');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', async () => {
+        confirmBtn.disabled = true;
+        try {
+          const nextState = !isMaintenanceActive;
+          const msg = ($('maintCustomMsgInput') ? $('maintCustomMsgInput').value : '').trim();
+          const res = await apiFetch('/api/admin/maintenance', {
+            method: 'POST',
+            body: JSON.stringify({
+              enabled: nextState,
+              message: msg,
+            }),
+          });
+          await syncMaintenanceStatus();
+          closeModal('maintenanceModalBackdrop');
+          showToast(res.message || 'Статус сайта обновлен', 'ok');
+          notifyStorefrontSync('maintenance');
+        } catch (err) {
+          showToast(err.message, 'err');
+        } finally {
+          confirmBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  // --- Tilda Importer Controller ---
+  let selectedTildaFile = null;
+
+  function bindTildaImporterEvents() {
+    const openBtn = $('btnOpenTildaModal');
+    const dropzone = $('tildaDropzone');
+    const fileInput = $('tildaFileInput');
+    const selectedNotice = $('tildaSelectedFileNotice');
+    const fileNameSpan = $('tildaSelectedFileName');
+    const submitBtn = $('btnSubmitTildaImport');
+    const resultsBox = $('tildaImportResults');
+
+    if (openBtn) {
+      openBtn.addEventListener('click', () => {
+        selectedTildaFile = null;
+        if (fileInput) fileInput.value = '';
+        if (selectedNotice) selectedNotice.style.display = 'none';
+        if (resultsBox) {
+          resultsBox.style.display = 'none';
+          resultsBox.innerHTML = '';
+        }
+        if (submitBtn) submitBtn.disabled = true;
+        openModal('tildaImportModalBackdrop');
+      });
+    }
+
+    if (dropzone && fileInput) {
+      dropzone.addEventListener('click', () => fileInput.click());
+
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => {
+        dropzone.classList.remove('dragover');
+      });
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleTildaFileSelect(e.dataTransfer.files[0]);
+        }
+      });
+
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files && fileInput.files[0]) {
+          handleTildaFileSelect(fileInput.files[0]);
+        }
+      });
+    }
+
+    function handleTildaFileSelect(file) {
+      selectedTildaFile = file;
+      if (fileNameSpan) fileNameSpan.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} КБ)`;
+      if (selectedNotice) selectedNotice.style.display = 'block';
+      if (submitBtn) submitBtn.disabled = false;
+      if (resultsBox) resultsBox.style.display = 'none';
+    }
+
+    if (submitBtn) {
+      submitBtn.addEventListener('click', async () => {
+        if (!selectedTildaFile) return;
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Импортируем базу...';
+
+        try {
+          const formData = new FormData();
+          formData.append('file', selectedTildaFile);
+
+          const res = await apiFetch('/api/admin/customers/import-tilda', {
+            method: 'POST',
+            body: formData,
+          });
+
+          if (resultsBox) {
+            resultsBox.style.display = 'block';
+            resultsBox.style.background = 'rgba(74, 222, 128, 0.1)';
+            resultsBox.style.border = '1px solid rgba(74, 222, 128, 0.3)';
+            resultsBox.style.color = '#4ade80';
+            resultsBox.innerHTML = `
+              <strong>✓ Импорт успешно завершен!</strong><br>
+              Добавлено новых клиентов: <strong>${res.imported_count}</strong><br>
+              Всего строк в файле: ${res.total_rows}<br>
+              Пропущено строк (без email): ${res.skipped_count}
+            `;
+          }
+          showToast(`Импортировано клиентов: ${res.imported_count}`, 'ok');
+          loadCustomersTab();
+        } catch (err) {
+          if (resultsBox) {
+            resultsBox.style.display = 'block';
+            resultsBox.style.background = 'rgba(239, 68, 68, 0.1)';
+            resultsBox.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+            resultsBox.style.color = '#ef4444';
+            resultsBox.innerHTML = `<strong>Ошибка импорта:</strong> ${esc(err.message)}`;
+          }
+          showToast(err.message, 'err');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Начать импорт';
+        }
+      });
+    }
+  }
+
+  // --- Customers Tab Event Bindings ---
+  function bindCustomersEvents() {
+    const searchInput = $('custSearchInput');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        clearTimeout(custSearchDebounceTimer);
+        custSearchDebounceTimer = setTimeout(() => {
+          loadCustomersTab(searchInput.value.trim());
+        }, 300);
+      });
+    }
+
+    const refreshBtn = $('btnRefreshCustomers');
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', () => {
+        loadCustomersTab(searchInput ? searchInput.value.trim() : '');
+        showToast('База клиентов обновлена', 'ok');
+      });
+    }
+
+    const tbody = $('customersTableBody');
+    if (tbody) {
+      tbody.addEventListener('click', async (e) => {
+        const toggleBtn = e.target.closest('[data-action="toggle-discount"]');
+        if (toggleBtn) {
+          const custId = toggleBtn.dataset.custId;
+          toggleBtn.disabled = true;
+          try {
+            const res = await apiFetch(`/api/admin/customers/${custId}/toggle-discount`, { method: 'POST' });
+            showToast(res.message || 'Статус скидки обновлен', 'ok');
+            loadCustomersTab(searchInput ? searchInput.value.trim() : '');
+          } catch (err) {
+            showToast(err.message, 'err');
+            toggleBtn.disabled = false;
+          }
+          return;
+        }
+
+        const viewOrdersBtn = e.target.closest('[data-action="view-orders"]');
+        if (viewOrdersBtn) {
+          const custId = viewOrdersBtn.dataset.custId;
+          openCustomerDetail(custId);
+        }
+      });
+    }
+
+    bindTildaImporterEvents();
+    bindMaintenanceEvents();
+  }
+
+  // ==========================================================================
   // TAB 5: STOREFRONT HERO, HEADER, INTRO & CONSULTATION VISUALS
   // ==========================================================================
   function updateLiveHeroPreview() {
@@ -2560,6 +3024,7 @@
     bindPerfumeModalEvents();
     bindPricingEvents();
     bindBoxesEvents();
+    bindCustomersEvents();
     bindStorefrontEvents();
     bindConsultationEvents();
     bindCommerceEvents();

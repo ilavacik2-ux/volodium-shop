@@ -3820,20 +3820,21 @@ function renderCabinetContent() {
       };
     }
   } else {
-    if (title) title.textContent = 'Вход в личный кабинет';
+    if (title) title.innerHTML = '<span class="vp-cab-title-serif">Вход в личный кабинет</span>';
     body.innerHTML = `
       <p class="vp-auth-step-desc">
-        Введите вашу электронную почту. Мы мгновенно отправим 4-значный код для безопасного входа и применения скидок.
+        Введите вашу электронную почту. Мы отправим 4-значный код для безопасного входа и применения скидок.
       </p>
+      <div id="cabinetAlertBox" style="display: none; margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.4;"></div>
       <div class="vp-cabinet-input-group">
         <label class="vp-cabinet-label" for="cabinetEmailInput">Электронная почта</label>
         <input type="email" id="cabinetEmailInput" class="vp-cabinet-input" placeholder="example@mail.ru" autocomplete="email">
       </div>
       <div id="cabinetOtpStep" style="display: none;">
         <div class="vp-cabinet-input-group">
-          <label class="vp-cabinet-label" for="cabinetCodeInput">Код из письма (4 цифры)</label>
+          <label class="vp-cabinet-label" for="cabinetCodeInput">Код подтверждения (4 цифры)</label>
           <input type="text" id="cabinetCodeInput" class="vp-cabinet-input vp-cabinet-otp-input" maxlength="4" placeholder="0000" inputmode="numeric">
-          <div id="cabinetDevHint" style="font-size: 12px; color: #E8D3A2; margin-top: 6px; display: none;"></div>
+          <div id="cabinetDevHint" style="display: none;"></div>
         </div>
         <button type="button" class="vp-cabinet-btn-primary" id="btnCabinetVerify">Войти в кабинет</button>
       </div>
@@ -3846,17 +3847,36 @@ function renderCabinetContent() {
     const codeInp = document.getElementById('cabinetCodeInput');
     const otpStep = document.getElementById('cabinetOtpStep');
     const devHint = document.getElementById('cabinetDevHint');
+    const alertBox = document.getElementById('cabinetAlertBox');
+
+    const showAlert = (msg, isError = true) => {
+      if (!alertBox) return;
+      alertBox.style.display = 'block';
+      if (isError) {
+        alertBox.style.background = 'rgba(239, 68, 68, 0.08)';
+        alertBox.style.color = '#B91C1C';
+        alertBox.style.border = '1px solid rgba(239, 68, 68, 0.25)';
+        alertBox.innerHTML = `✕ ${escapeHtml(msg)}`;
+      } else {
+        alertBox.style.background = 'rgba(129, 32, 32, 0.06)';
+        alertBox.style.color = '#812020';
+        alertBox.style.border = '1px solid rgba(129, 32, 32, 0.2)';
+        alertBox.innerHTML = `✓ ${escapeHtml(msg)}`;
+      }
+    };
 
     if (sendBtn && emailInp) {
       sendBtn.onclick = async () => {
         const email = emailInp.value.trim();
         if (!email || !email.includes('@')) {
+          showAlert('Пожалуйста, укажите корректный email');
           showToast('Пожалуйста, укажите корректный email');
           emailInp.focus();
           return;
         }
         sendBtn.disabled = true;
         sendBtn.textContent = 'Отправка кода...';
+        alertBox.style.display = 'none';
         try {
           const res = await fetch('/api/customer/request-code', {
             method: 'POST',
@@ -3865,22 +3885,39 @@ function renderCabinetContent() {
           });
           const data = await res.json();
           if (!res.ok) {
-            showToast(data.detail || data.message || 'Ошибка запроса кода');
+            const errText = data.detail || data.message || 'Ошибка запроса кода';
+            showAlert(errText);
+            showToast(errText);
             sendBtn.disabled = false;
             sendBtn.textContent = 'Получить код входа';
             return;
           }
-          showToast('Код отправлен на вашу почту!');
+          showAlert(data.message || 'Код сформирован', false);
+          showToast(data.message || 'Код сформирован');
           sendBtn.style.display = 'none';
           emailInp.readOnly = true;
           otpStep.style.display = 'block';
           if (data.dev_code && devHint) {
             devHint.style.display = 'block';
-            devHint.innerHTML = `✦ Быстрый тест (DEV): код <strong>${data.dev_code}</strong>`;
+            devHint.style.padding = '10px 14px';
+            devHint.style.background = 'rgba(129, 32, 32, 0.06)';
+            devHint.style.border = '1px solid rgba(129, 32, 32, 0.2)';
+            devHint.style.borderRadius = '10px';
+            devHint.style.color = '#812020';
+            devHint.style.fontWeight = '500';
+            devHint.style.marginTop = '10px';
+            devHint.style.fontSize = '12px';
+            devHint.style.lineHeight = '1.4';
+            if (data.smtp_configured === false) {
+              devHint.innerHTML = `✦ Код для входа: <strong style="font-size: 15px; letter-spacing: 2px;">${data.dev_code}</strong> <br><span style="font-size: 11px; color: #76726B;">(Почтовый сервер еще не подключен в .env, код показан для теста)</span>`;
+            } else {
+              devHint.innerHTML = `✦ Код отправлен на почту. Быстрый тест: <strong>${data.dev_code}</strong>`;
+            }
             codeInp.value = data.dev_code;
           }
           codeInp.focus();
         } catch (e) {
+          showAlert('Не удалось отправить код. Проверьте интернет-соединение');
           showToast('Не удалось отправить код. Проверьте интернет-соединение');
           sendBtn.disabled = false;
           sendBtn.textContent = 'Получить код входа';
@@ -3893,12 +3930,14 @@ function renderCabinetContent() {
         const email = emailInp.value.trim();
         const code = codeInp.value.trim();
         if (!code || code.length < 4) {
+          showAlert('Введите 4-значный код');
           showToast('Введите 4-значный код');
           codeInp.focus();
           return;
         }
         verifyBtn.disabled = true;
         verifyBtn.textContent = 'Проверка...';
+        alertBox.style.display = 'none';
         try {
           const res = await fetch('/api/customer/verify-code', {
             method: 'POST',
@@ -3907,7 +3946,9 @@ function renderCabinetContent() {
           });
           const data = await res.json();
           if (!res.ok) {
-            showToast(data.detail || 'Неверный код подтверждения');
+            const errText = data.detail || 'Неверный код подтверждения';
+            showAlert(errText);
+            showToast(errText);
             verifyBtn.disabled = false;
             verifyBtn.textContent = 'Войти в кабинет';
             return;
@@ -3916,6 +3957,7 @@ function renderCabinetContent() {
           await refreshCustomerState();
           renderCabinetContent();
         } catch (e) {
+          showAlert('Ошибка проверки кода');
           showToast('Ошибка проверки кода');
           verifyBtn.disabled = false;
           verifyBtn.textContent = 'Войти в кабинет';
@@ -4028,15 +4070,15 @@ function initCheckoutForm() {
           <input type="email" id="orderEmail" name="email" class="form-input" placeholder="example@mail.ru" required style="flex: 1;">
           <button type="button" class="btn btn-outline" id="btnCheckoutGetCode" style="white-space: nowrap; padding: 0 16px; font-size: 13px;">Получить код</button>
         </div>
-        <div id="checkoutOtpSubgroup" style="display: none; margin-top: 10px; background: rgba(197, 160, 89, 0.08); border: 1px dashed rgba(197, 160, 89, 0.35); border-radius: 12px; padding: 12px 14px;">
-          <label class="form-label" for="orderOtpCode" style="font-size: 12px; color: #E8D3A2; margin-bottom: 6px;">Введите 4 цифры из письма *</label>
+        <div id="checkoutOtpSubgroup" style="display: none; margin-top: 10px; background: rgba(129, 32, 32, 0.04); border: 1px dashed rgba(129, 32, 32, 0.25); border-radius: 12px; padding: 12px 14px;">
+          <label class="form-label" for="orderOtpCode" style="font-size: 12px; color: #5A5455; margin-bottom: 6px; font-weight: 500;">Введите 4 цифры из письма *</label>
           <div style="display: flex; gap: 8px;">
             <input type="text" id="orderOtpCode" maxlength="4" placeholder="0000" class="form-input" style="width: 110px; font-weight: 700; letter-spacing: 5px; text-align: center;">
             <button type="button" class="btn btn-primary" id="btnCheckoutVerifyCode" style="padding: 0 16px; font-size: 13px;">Подтвердить</button>
           </div>
-          <div id="checkoutOtpDevHint" style="font-size: 12px; color: #E8D3A2; margin-top: 6px; display: none;"></div>
+          <div id="checkoutOtpDevHint" style="font-size: 12px; color: #812020; margin-top: 8px; display: none; line-height: 1.4;"></div>
         </div>
-        <div id="checkoutVerifiedBadge" style="display: none; margin-top: 8px; font-size: 13px; color: #38DF7A; align-items: center; gap: 6px;">
+        <div id="checkoutVerifiedBadge" style="display: none; margin-top: 8px; font-size: 13px; color: #16A34A; font-weight: 600; align-items: center; gap: 6px;">
           ✓ Почта подтверждена (<span id="checkoutVerifiedEmailText"></span>)
         </div>
       </div>
@@ -4080,13 +4122,17 @@ function initCheckoutForm() {
           getCodeBtn.textContent = 'Получить код';
           return;
         }
-        showToast('4-значный код отправлен на вашу почту!');
+        showToast(data.message || '4-значный код отправлен на вашу почту!');
         if (otpSubgroup) otpSubgroup.style.display = 'block';
         getCodeBtn.style.display = 'none';
         emailInput.readOnly = true;
         if (data.dev_code && devHint) {
           devHint.style.display = 'block';
-          devHint.innerHTML = `✦ Быстрый тест (DEV): код <strong>${data.dev_code}</strong>`;
+          if (data.smtp_configured === false) {
+            devHint.innerHTML = `✦ Код для оформления: <strong style="font-size: 14px; letter-spacing: 1px;">${data.dev_code}</strong> <br><span style="font-size: 11px; color: #76726B;">(почтовый сервер еще не настроен)</span>`;
+          } else {
+            devHint.innerHTML = `✦ Код отправлен на почту. Быстрый тест: <strong>${data.dev_code}</strong>`;
+          }
           if (otpCodeInput) otpCodeInput.value = data.dev_code;
         }
         if (otpCodeInput) otpCodeInput.focus();

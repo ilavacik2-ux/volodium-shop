@@ -847,14 +847,19 @@ async def customer_request_code(payload: CustomerRequestCodePayload, request: Re
 
     code = f"{secrets.randbelow(9000) + 1000}"
     db.create_auth_code(email, code)
-    db.record_rate_limit_fail(rl_key, 6, 10)
+    smtp_configured = bool(
+        os.environ.get("SMTP_HOST", "").strip()
+        and os.environ.get("SMTP_USER", "").strip()
+        and os.environ.get("SMTP_PASS", "").strip()
+    )
     send_otp_email(email, code)
 
     res: Dict[str, Any] = {
         "status": "ok",
-        "message": "Код подтверждения отправлен на вашу почту",
+        "message": "Код подтверждения отправлен на вашу почту" if smtp_configured else "Код сгенерирован (почтовый сервер еще не настроен)",
+        "smtp_configured": smtp_configured,
     }
-    if VP_ENV == "development":
+    if not smtp_configured or VP_ENV == "development":
         res["dev_code"] = code
     return res
 

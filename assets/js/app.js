@@ -3467,11 +3467,11 @@ function renderCabinetContent() {
   if (!body) return;
 
   if (CURRENT_CUSTOMER) {
-    if (title) title.textContent = 'Личный кабинет';
+    if (title) title.innerHTML = '<span class="vp-cab-title-serif">Личный кабинет</span>';
     const hasUsedDiscount = CURRENT_CUSTOMER.discount_used === 1;
     const discountPillHtml = hasUsedDiscount
-      ? '<span class="vp-discount-status-pill used">✓ Скидка 10% на 1-й заказ использована</span>'
-      : '<span class="vp-discount-status-pill available">✨ Доступна скидка на 1-й заказ (-10% по промокоду СТАРТ)</span>';
+      ? '<span class="vp-discount-status-pill used">Скидка 10% использована</span>'
+      : '<span class="vp-discount-status-pill available">✦ Скидка 10% на 1-й заказ (код СТАРТ)</span>';
 
     // Extract all unique wardrobe items across customer orders
     const wardrobeItemsMap = new Map();
@@ -3491,17 +3491,20 @@ function renderCabinetContent() {
       .slice(0, 1)
       .toUpperCase();
 
-    // Tab Bar
+    // Tab Bar (Clean Luxury Segmented Control)
     const tabsHtml = `
       <div class="vp-cab-nav-tabs">
         <button type="button" class="vp-cab-tab-btn ${activeCabinetTab === 'orders' ? 'active' : ''}" data-cab-tab="orders">
-          <span>📦 Мои заказы (${CUSTOMER_ORDERS.length})</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span>Заказы (${CUSTOMER_ORDERS.length})</span>
         </button>
         <button type="button" class="vp-cab-tab-btn ${activeCabinetTab === 'wardrobe' ? 'active' : ''}" data-cab-tab="wardrobe">
-          <span>💎 Моя коллекция (${wardrobeItems.length})</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9z"/><path d="M11 3v19"/><path d="M2 9h20"/></svg>
+          <span>Коллекция (${wardrobeItems.length})</span>
         </button>
         <button type="button" class="vp-cab-tab-btn ${activeCabinetTab === 'profile' ? 'active' : ''}" data-cab-tab="profile">
-          <span>🎁 Профиль &amp; Скидки</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Профиль &amp; Привилегии</span>
         </button>
       </div>
     `;
@@ -3512,16 +3515,24 @@ function renderCabinetContent() {
       if (!CUSTOMER_ORDERS || CUSTOMER_ORDERS.length === 0) {
         tabContentHtml = `
           <div class="vp-cabinet-empty-state">
-            <div class="vp-empty-icon">💎</div>
+            <div class="vp-empty-icon-wrap">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 3h6v3H9z"/>
+                <path d="M10 6v2m4-2v2"/>
+                <rect x="5" y="8" width="14" height="13" rx="3"/>
+                <path d="M12 12v4"/>
+              </svg>
+            </div>
             <h4 class="vp-empty-title">У вас пока нет оформленных заказов</h4>
             <p class="vp-empty-desc">
               Откройте для себя мир авторской нишевой парфюмерии Владимира Вацика. На ваш первый заказ действует персональная скидка 10%!
             </p>
             <div class="vp-empty-promo-banner">
               <span>Ваш промокод:</span>
-              <strong class="vp-promo-code-badge" id="btnCopyEmptyPromo" title="Нажмите, чтобы скопировать">
-                СТАРТ <span style="font-size:11px; opacity:0.8;">📋</span>
-              </strong>
+              <button type="button" class="vp-promo-code-badge" id="btnCopyEmptyPromo" title="Нажмите, чтобы скопировать">
+                <span>СТАРТ</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
             </div>
             <div class="vp-empty-actions">
               <button type="button" class="vp-cabinet-btn-primary" id="btnCabinetGoCatalog">
@@ -3535,7 +3546,7 @@ function renderCabinetContent() {
         `;
       } else {
         tabContentHtml = `
-          <div style="max-height: 380px; overflow-y: auto; padding-right: 4px; margin-bottom: 20px;">
+          <div class="vp-orders-scroll-container">
             ${CUSTOMER_ORDERS.map((o) => {
               const dateStr = o.created_at
                 ? (typeof o.created_at === 'number'
@@ -3565,8 +3576,8 @@ function renderCabinetContent() {
                       <div class="vp-order-product-info">
                         <div class="vp-order-product-name" title="${title}">${title}</div>
                         <div class="vp-order-product-sub">
-                          <span style="background:rgba(255,255,255,0.08); padding:1px 6px; border-radius:4px; font-weight:600;">${vol}</span>
-                          ${qty > 1 ? `<span> • ${qty} шт.</span>` : ''}
+                          <span class="vp-vol-badge">${vol}</span>
+                          ${qty > 1 ? `<span class="vp-qty-badge">• ${qty} шт.</span>` : ''}
                         </div>
                       </div>
                     </div>
@@ -3591,7 +3602,7 @@ function renderCabinetContent() {
                   </div>
 
                   <div class="vp-order-delivery-meta">
-                    <span>📍</span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                     <span><strong>${escapeHtml(o.delivery_type || 'Доставка')}</strong>: ${escapeHtml(o.delivery_address || 'Уточнить при подтверждении')}</span>
                   </div>
 
@@ -3601,22 +3612,22 @@ function renderCabinetContent() {
 
                   <div class="vp-order-financials-bar">
                     <div>
-                      ${o.discount_amount > 0 ? `<span style="color:#C5A059; font-size:12px;">Скидка: -${formatPrice(o.discount_amount)} (${escapeHtml(o.promo_code || 'СТАРТ')})</span>` : '<span style="color:#8E8A85; font-size:12px;">Полная оплата</span>'}
+                      ${o.discount_amount > 0 ? `<span class="vp-order-discount-text">Скидка: -${formatPrice(o.discount_amount)} (${escapeHtml(o.promo_code || 'СТАРТ')})</span>` : '<span class="vp-order-nodiscount-text">Оплата по чеку</span>'}
                     </div>
-                    <div>
-                      <span style="color:#8E8A85; font-size:12px; margin-right:6px;">Итого:</span>
+                    <div class="vp-order-total-block">
+                      <span class="vp-order-total-label">Итого:</span>
                       <strong class="vp-order-total-sum">${formatPrice(o.total_price || 0)}</strong>
                     </div>
                   </div>
 
                   <div class="vp-order-actions-bar">
                     <button type="button" class="vp-order-btn-action vp-order-btn-reorder" onclick="window.reorderCabinetItems('${escapeHtml(o.order_number)}')">
-                      <span>🔄</span>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
                       <span>Повторить этот заказ</span>
                     </button>
                     <a href="${tgUrl}" target="_blank" rel="noopener noreferrer" class="vp-order-btn-action">
-                      <span>💬</span>
-                      <span>Уточнить в Telegram</span>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.14.18-.357.295-.6.295-.002 0-.003 0-.005 0l.213-3.054 5.56-5.022c.24-.213-.054-.334-.373-.121l-6.869 4.326-2.96-.924c-.643-.204-.657-.643.136-.953l11.57-4.458c.538-.196 1.006.128.832.943z"/></svg>
+                      <span>Вопрос в Telegram</span>
                     </a>
                   </div>
                 </div>
@@ -3630,7 +3641,11 @@ function renderCabinetContent() {
       if (wardrobeItems.length === 0) {
         tabContentHtml = `
           <div class="vp-cabinet-empty-state">
-            <div class="vp-empty-icon">💎</div>
+            <div class="vp-empty-icon-wrap">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h12l4 6-10 13L2 9z"/><path d="M11 3v19"/><path d="M2 9h20"/>
+              </svg>
+            </div>
             <h4 class="vp-empty-title">Ваша парфюмерная полка пока пуста</h4>
             <p class="vp-empty-desc">
               После оформления заказов все купленные ароматы появятся здесь в виде вашей личной коллекции, чтобы вы могли заказывать любимые флаконы снова в 1 клик.
@@ -3668,40 +3683,44 @@ function renderCabinetContent() {
     } else if (activeCabinetTab === 'profile') {
       // Tab 3: Profile & Discounts
       tabContentHtml = `
-        <div style="background: rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:20px; margin-bottom:20px;">
-          <h4 style="margin:0 0 14px 0; font-size:15px; color:#FAF8F5;">Персональные данные</h4>
-          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px; font-size:13px; margin-bottom:18px;">
-            <div>
-              <span style="color:#8E8A85; font-size:11px; display:block; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;">Email для заказов</span>
-              <strong style="color:#FAF8F5;">${escapeHtml(CURRENT_CUSTOMER.email)}</strong>
+        <div class="vp-profile-info-card">
+          <h4 class="vp-profile-info-heading">Персональные данные</h4>
+          <div class="vp-profile-grid">
+            <div class="vp-profile-field">
+              <span class="vp-profile-label">Email для заказов</span>
+              <strong class="vp-profile-value">${escapeHtml(CURRENT_CUSTOMER.email)}</strong>
             </div>
-            <div>
-              <span style="color:#8E8A85; font-size:11px; display:block; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;">Имя покупателя</span>
-              <strong style="color:#FAF8F5;">${escapeHtml(CURRENT_CUSTOMER.name || 'Не указано')}</strong>
+            <div class="vp-profile-field">
+              <span class="vp-profile-label">Имя покупателя</span>
+              <strong class="vp-profile-value">${escapeHtml(CURRENT_CUSTOMER.name || 'Не указано')}</strong>
             </div>
-            <div>
-              <span style="color:#8E8A85; font-size:11px; display:block; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;">Телефон</span>
-              <strong style="color:#FAF8F5;">${escapeHtml(CURRENT_CUSTOMER.phone || 'Не указан')}</strong>
+            <div class="vp-profile-field">
+              <span class="vp-profile-label">Телефон</span>
+              <strong class="vp-profile-value">${escapeHtml(CURRENT_CUSTOMER.phone || 'Не указан')}</strong>
             </div>
           </div>
 
-          <div style="background: rgba(197, 160, 89, 0.08); border: 1px solid rgba(197, 160, 89, 0.25); border-radius:12px; padding:16px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-              <strong style="color:#E8D3A2; font-size:14px;">🎁 Скидка на первый заказ</strong>
+          <div class="vp-profile-promo-box">
+            <div class="vp-profile-promo-head">
+              <div class="vp-profile-promo-title-wrap">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                <strong class="vp-profile-promo-title">Скидка на первый заказ</strong>
+              </div>
               ${hasUsedDiscount 
-                ? '<span style="font-size:11px; background:rgba(255,255,255,0.1); color:#8E8A85; padding:2px 8px; border-radius:9999px;">Использована</span>'
-                : '<span style="font-size:11px; background:rgba(37,211,102,0.2); color:#38DF7A; padding:2px 8px; border-radius:9999px; font-weight:600;">Активна (-10%)</span>'
+                ? '<span class="vp-discount-status-pill used">Использована</span>'
+                : '<span class="vp-discount-status-pill available">Активна (-10%)</span>'
               }
             </div>
-            <p style="font-size:13px; color:#C4BFB6; line-height:1.5; margin:0 0 10px 0;">
+            <p class="vp-profile-promo-desc">
               ${hasUsedDiscount
                 ? 'Вы уже воспользовались приветственной скидкой 10% на ваш первый заказ. Новые персональные акции будут приходить на вашу почту.'
                 : 'Используйте промокод <strong>СТАРТ</strong> в корзине при оформлении заказа, чтобы получить скидку 10% на любой аромат или аромабокс.'
               }
             </p>
             ${!hasUsedDiscount ? `
-              <button type="button" class="vp-promo-code-badge" id="btnCopyProfilePromo" style="border:none; cursor:pointer;">
-                <span>Скопировать промокод: СТАРТ 📋</span>
+              <button type="button" class="vp-promo-code-badge" id="btnCopyProfilePromo">
+                <span>Скопировать промокод: СТАРТ</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               </button>
             ` : ''}
           </div>
@@ -3714,19 +3733,19 @@ function renderCabinetContent() {
       <div class="vp-cabinet-user-badge">
         <div class="vp-user-badge-left">
           <div class="vp-user-avatar">${initials}</div>
-          <div>
+          <div class="vp-user-details">
             <div class="vp-user-email">${escapeHtml(CURRENT_CUSTOMER.email)}</div>
-            <div class="vp-user-meta">${escapeHtml(CURRENT_CUSTOMER.name || 'Покупатель')} ${escapeHtml(CURRENT_CUSTOMER.phone || '')}</div>
+            <div class="vp-user-meta">${escapeHtml(CURRENT_CUSTOMER.name || 'Покупатель')} ${escapeHtml(CURRENT_CUSTOMER.phone ? '• ' + CURRENT_CUSTOMER.phone : '')}</div>
           </div>
         </div>
-        <div>${discountPillHtml}</div>
+        <div class="vp-user-badge-right">${discountPillHtml}</div>
       </div>
 
       ${tabsHtml}
       ${tabContentHtml}
 
-      <div style="display: flex; justify-content: space-between; align-items:center; border-top: 1px solid rgba(255,255,255,0.08); padding-top:16px;">
-        <span style="font-size:12px; color:#8E8A85;">Ателье нишевой парфюмерии VOLODIUM</span>
+      <div class="vp-cabinet-footer">
+        <span class="vp-cabinet-brand-label">VOLODIUM PARFUM</span>
         <button type="button" class="vp-cabinet-btn-secondary" id="btnCabinetLogout">Выйти из аккаунта</button>
       </div>
     `;

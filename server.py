@@ -884,7 +884,7 @@ async def customer_verify_code(payload: CustomerVerifyCodePayload, request: Requ
         secure=IS_PROD,
         path="/",
     )
-    return {"status": "ok", "customer": cust, "session_token": raw_token}
+    return {"ok": True, "status": "ok", "authenticated": True, "customer": cust, "session_token": raw_token}
 
 
 @app.get("/api/customer/me")
@@ -942,7 +942,13 @@ async def api_order_create(payload: OrderCreatePayload, request: Request):
         "status": "new",
     }
     created = db.create_order(order_data)
-    return {"status": "ok", "order": created}
+    return {
+        "ok": True,
+        "status": "ok",
+        "order": created,
+        "order_id": created["id"],
+        "order_number": created["order_number"],
+    }
 
 
 
@@ -1376,7 +1382,19 @@ async def admin_customers_list(
     require_session(request)
     limit = min(200, max(1, limit))
     offset = max(0, offset)
-    return db.get_all_customers_with_stats(search=search, limit=limit, offset=offset)
+    res = db.get_all_customers_with_stats(search=search, limit=limit, offset=offset)
+    agg = res.get("aggregates") or {}
+    return {
+        "ok": True,
+        "total": res["total"],
+        "total_customers": agg.get("total_customers", res["total"]),
+        "buyers_count": agg.get("buyers_count", 0),
+        "total_orders": agg.get("total_orders", 0),
+        "total_revenue": agg.get("total_revenue", 0),
+        "discount_claimed_count": agg.get("discount_claimed_count", 0),
+        "customers": res["customers"],
+        "aggregates": agg,
+    }
 
 
 @app.get("/api/admin/customers/{customer_id:int}")
@@ -1491,7 +1509,14 @@ async def admin_import_tilda(request: Request, file: UploadFile = File(...)):
 @app.get("/api/admin/maintenance")
 async def admin_get_maintenance(request: Request):
     require_session(request)
-    return db.get_maintenance_status()
+    st = db.get_maintenance_status()
+    return {
+        "ok": True,
+        "enabled": st["enabled"],
+        "maintenance_mode": st["enabled"],
+        "message": st["message"],
+        "custom_message": st["message"],
+    }
 
 
 @app.post("/api/admin/maintenance")
@@ -1507,7 +1532,14 @@ async def admin_set_maintenance(payload: MaintenanceTogglePayload, request: Requ
         f"Режим технических работ {action}. Сообщение: {payload.message or 'по умолчанию'}",
         ip=get_client_ip(request),
     )
-    return db.get_maintenance_status()
+    st = db.get_maintenance_status()
+    return {
+        "ok": True,
+        "enabled": st["enabled"],
+        "maintenance_mode": st["enabled"],
+        "message": st["message"],
+        "custom_message": st["message"],
+    }
 
 
 # ==============================================================================

@@ -1354,6 +1354,163 @@ async def admin_restore_backup(payload: Dict[str, Any], request: Request):
 
 
 # ==============================================================================
+# ADMIN CUSTOMERS CRM, ORDER MANAGEMENT & TILDA IMPORTER
+# ==============================================================================
+
+class OrderStatusUpdatePayload(BaseModel):
+    status: str
+
+
+class MaintenanceTogglePayload(BaseModel):
+    enabled: bool
+    message: Optional[str] = ""
+
+
+@app.get("/api/admin/customers")
+async def admin_customers_list(
+    request: Request,
+    search: str = "",
+    limit: int = 50,
+    offset: int = 0
+):
+    require_session(request)
+    limit = min(200, max(1, limit))
+    offset = max(0, offset)
+    return db.get_all_customers_with_stats(search=search, limit=limit, offset=offset)
+
+
+@app.get("/api/admin/customers/{customer_id:int}")
+async def admin_customer_detail(customer_id: int, request: Request):
+    require_session(request)
+    detail = db.get_customer_detail(customer_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Клиент не найден")
+    orders = detail.pop("orders", [])
+    return {"status": "ok", "customer": detail, "orders": orders}
+
+
+@app.post("/api/admin/customers/{customer_id:int}/toggle-discount")
+async def admin_customer_toggle_discount(customer_id: int, request: Request):
+    sess = require_session(request)
+    cust = db.get_customer_by_id(customer_id)
+    if not cust:
+        raise HTTPException(status_code=404, detail="Клиент не найден")
+    new_val = 0 if cust.get("discount_used") == 1 else 1
+    db.toggle_customer_discount(customer_id, discount_used=new_val)
+    action_label = "Сброшена скидка (доступна)" if new_val == 0 else "Помечена как использованная"
+    db.add_audit_log(
+        sess["operator_role"],
+        sess["operator_name"],
+        "CUSTOMER_DISCOUNT",
+        f"{action_label} для {cust['email']}",
+        ip=get_client_ip(request),
+    )
+    return {"status": "ok", "customer_id": customer_id, "discount_used": new_val}
+
+
+@app.patch("/api/admin/orders/{order_id:int}/status")
+async def admin_order_status_update(order_id: int, payload: OrderStatusUpdatePayload, request: Request):
+    sess = require_session(request)
+    status = payload.status.strip().lower()
+    ok = db.update_order_status(order_id, status)
+    if not ok:
+        raise HTTPException(status_code=400, detail="Недопустимый статус заказа")
+    db.add_audit_log(
+        sess["operator_role"],
+        sess["operator_name"],
+        "ORDER_STATUS",
+        f"Статус заказа #{order_id} изменен на '{status}'",
+        ip=get_client_ip(request),
+    )
+    return {"status": "ok", "order_id": order_id, "status": status}
+
+
+@app.post("/api/admin/customers/import-tilda")
+async def admin_import_tilda(request: Request, file: UploadFile = File(...)):
+    sess = require_session(request)
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Файл пуст")
+
+    filename = (file.filename or "").lower()
+    rows: List[Dict[str, Any]] = []
+
+    if filename.endswith(".xlsx") or filename.endswith(".xls"):
+        try:
+            import io
+            import openpyxl
+            wb = openpyxl.load_workbook(io.BytesIO(content), data_only=True)
+            sheet = wb.active
+            headers = []
+            for idx, row in enumerate(sheet.iter_rows(values_only=True)):
+                if idx == 0:
+                    headers = [str(c or "").strip() for c in row]
+                else:
+                    if not any(row):
+                        continue
+                    row_dict = {}
+                    for col_idx, val in enumerate(row):
+                        if col_idx < len(headers):
+                            row_dict[headers[col_idx]] = str(val or "").strip()
+                    rows.append(row_dict)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Ошибка чтения Excel файла: {e}")
+    else:
+        text = None
+        for enc in ("utf-8-sig", "utf-8", "cp1251", "latin-1"):
+            try:
+                text = content.decode(enc)
+                break
+            except Exception:
+                continue
+        if not text:
+            raise HTTPException(status_code=400, detail="Не удалось определить кодировку файла CSV")
+
+        import csv
+        import io
+        sample = text[:2048]
+        delim = ";" if ";" in sample else ("," if "," in sample else "\t")
+        reader = csv.DictReader(io.StringIO(text), delimiter=delim)
+        for r in reader:
+            rows.append(r)
+
+    if not rows:
+        raise HTTPException(status_code=400, detail="В файле не найдено строк данных")
+
+    res = db.import_tilda_customers(rows)
+    db.add_audit_log(
+        sess["operator_role"],
+        sess["operator_name"],
+        "TILDA_IMPORT",
+        f"Импорт клиентов из Тильды: добавлено {res['imported']}, пропущено {res['skipped']}",
+        ip=get_client_ip(request),
+    )
+    return {"status": "ok", "imported": res["imported"], "skipped": res["skipped"], "total_rows": len(rows)}
+
+
+@app.get("/api/admin/maintenance")
+async def admin_get_maintenance(request: Request):
+    require_session(request)
+    return db.get_maintenance_status()
+
+
+@app.post("/api/admin/maintenance")
+async def admin_set_maintenance(payload: MaintenanceTogglePayload, request: Request):
+    sess = require_session(request)
+    require_owner(sess)
+    db.set_maintenance_status(payload.enabled, payload.message or "")
+    action = "ВКЛЮЧЕН" if payload.enabled else "ВЫКЛЮЧЕН"
+    db.add_audit_log(
+        sess["operator_role"],
+        sess["operator_name"],
+        "MAINTENANCE",
+        f"Режим технических работ {action}. Сообщение: {payload.message or 'по умолчанию'}",
+        ip=get_client_ip(request),
+    )
+    return db.get_maintenance_status()
+
+
+# ==============================================================================
 # SAFE PUBLIC STATIC FILE SERVING
 # ==============================================================================
 

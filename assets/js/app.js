@@ -688,6 +688,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   initCatalog();
   initCart();
+  initCustomerCabinet();
+  refreshCustomerState();
   initProductDeepLinking();
   initQuiz();
   initCertificates();
@@ -2894,45 +2896,7 @@ function initCart() {
         showToast('Ваша парфюмерная корзина пуста');
         return;
       }
-
-      const total = getCartTotal();
-      const itemsListText = cart.map((item, idx) => 
-        `${idx + 1}. ${item.name} (${item.volume}) x ${item.qty} шт. = ${formatPrice(item.price * item.qty)}`
-      ).join('\n');
-
-      let promoInfo = '';
-      let giftInfo = '';
-      if (appliedPromo) {
-        if (Number(appliedPromo.discountPercent) > 0) {
-          promoInfo = `Промокод: ${appliedPromo.code} (-${appliedPromo.discountPercent}%)\n`;
-        } else {
-          const giftName = appliedPromo.label || 'Дополнительный бокс в подарок';
-          promoInfo = `Промокод: ${appliedPromo.code} (Бонус: ${giftName})\n`;
-          giftInfo = `🎁 ПОДАРОК К ЗАКАЗУ: ${giftName} (по промокоду ${appliedPromo.code})\n-----------------------------\n`;
-        }
-      }
-
-      const orderText = `🛍️ НОВЫЙ ЗАКАЗ — VOLODIUM PARFUM
------------------------------
-СОСТАВ ЗАКАЗА:
-${itemsListText}
------------------------------
-${giftInfo}${promoInfo}ИТОГО К ОПЛАТЕ: ${formatPrice(total)}
-Канал связи: ${selectedOrderMessenger}
------------------------------
-Здравствуйте! Хочу оформить этот заказ.`;
-
-      // Clear cart, mark order completed and close drawer
-      cart = [];
-      saveCart();
-      updateCartBadge();
-      markOrderCompleted();
-      closeCart();
-
-      // Trigger messenger transfer
-      const cfg = getCheckoutMessengerMeta(selectedOrderMessenger);
-      cfg.send(orderText);
-      playChime(660);
+      openCheckoutModal();
     });
   }
 
@@ -3380,8 +3344,323 @@ window.copyPromoCode = function(code) {
 };
 
 /* ==========================================================================
-   7. Checkout Form & Telegram Order Forwarding
+   7. Customer Auth, Personal Cabinet & Verified Checkout Flow
    ========================================================================== */
+let CURRENT_CUSTOMER = null;
+let CUSTOMER_ORDERS = [];
+
+async function refreshCustomerState() {
+  try {
+    const res = await fetch('/api/customer/me', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.authenticated && data.customer) {
+      CURRENT_CUSTOMER = data.customer;
+      CUSTOMER_ORDERS = data.orders || [];
+      updateCabinetUiState();
+    } else {
+      CURRENT_CUSTOMER = null;
+      CUSTOMER_ORDERS = [];
+      updateCabinetUiState();
+    }
+  } catch (e) {
+    console.warn('Customer state sync:', e);
+  }
+}
+
+function updateCabinetUiState() {
+  const dot = document.getElementById('cabinetStatusDot');
+  if (dot) dot.style.display = CURRENT_CUSTOMER ? 'block' : 'none';
+  const btn = document.getElementById('hdrCabinetBtn');
+  if (btn) {
+    btn.title = CURRENT_CUSTOMER ? `Личный кабинет (${CURRENT_CUSTOMER.email})` : 'Личный кабинет / Войти';
+  }
+
+  // Sync checkout fields if checkout form is present
+  const emailInput = document.getElementById('orderEmail');
+  const verifiedBadge = document.getElementById('checkoutVerifiedBadge');
+  const verifiedText = document.getElementById('checkoutVerifiedEmailText');
+  const getCodeBtn = document.getElementById('btnCheckoutGetCode');
+  const otpSubgroup = document.getElementById('checkoutOtpSubgroup');
+
+  if (CURRENT_CUSTOMER) {
+    if (emailInput) {
+      emailInput.value = CURRENT_CUSTOMER.email || '';
+      emailInput.readOnly = true;
+    }
+    if (verifiedBadge) {
+      verifiedBadge.style.display = 'flex';
+      if (verifiedText) verifiedText.textContent = CURRENT_CUSTOMER.email || '';
+    }
+    if (getCodeBtn) getCodeBtn.style.display = 'none';
+    if (otpSubgroup) otpSubgroup.style.display = 'none';
+
+    const nameInput = document.getElementById('orderName');
+    const phoneInput = document.getElementById('orderPhone');
+    if (nameInput && !nameInput.value && CURRENT_CUSTOMER.name) nameInput.value = CURRENT_CUSTOMER.name;
+    if (phoneInput && !phoneInput.value && CURRENT_CUSTOMER.phone) phoneInput.value = CURRENT_CUSTOMER.phone;
+  } else {
+    if (emailInput) emailInput.readOnly = false;
+    if (verifiedBadge) verifiedBadge.style.display = 'none';
+    if (getCodeBtn) getCodeBtn.style.display = '';
+  }
+}
+
+function openCustomerCabinet() {
+  let backdrop = document.getElementById('customerCabinetModalBackdrop');
+  if (!backdrop) {
+    initCustomerCabinet();
+    backdrop = document.getElementById('customerCabinetModalBackdrop');
+  }
+  if (!backdrop) return;
+  renderCabinetContent();
+  backdrop.classList.add('active');
+  lockBodyScroll();
+}
+
+function closeCustomerCabinet() {
+  const backdrop = document.getElementById('customerCabinetModalBackdrop');
+  if (backdrop) {
+    backdrop.classList.remove('active');
+    unlockBodyScroll();
+  }
+}
+
+window.openCustomerCabinet = openCustomerCabinet;
+window.closeCustomerCabinet = closeCustomerCabinet;
+window.refreshCustomerState = refreshCustomerState;
+
+function renderCabinetContent() {
+  const body = document.getElementById('customerCabinetBody');
+  const title = document.getElementById('cabinetModalTitle');
+  if (!body) return;
+
+  if (CURRENT_CUSTOMER) {
+    if (title) title.textContent = 'Личный кабинет';
+    const hasUsedDiscount = CURRENT_CUSTOMER.discount_used === 1;
+    const discountPillHtml = hasUsedDiscount
+      ? '<span class="vp-discount-status-pill used">✓ Приветственная скидка использована</span>'
+      : '<span class="vp-discount-status-pill available">✨ Доступна скидка на 1-й заказ (10% по промокоду СТАРТ)</span>';
+
+    let ordersHtml = '<p style="color:#8E8A85; font-size:14px; text-align:center; padding:24px 0;">У вас пока нет оформленных заказов</p>';
+    if (CUSTOMER_ORDERS && CUSTOMER_ORDERS.length > 0) {
+      ordersHtml = CUSTOMER_ORDERS.map((o) => {
+        const dateStr = o.created_at ? new Date(o.created_at * 1000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        const items = Array.isArray(o.items) ? o.items : [];
+        const itemsSummary = items.map(it => `${escapeHtml(it.name || 'Товар')} (${escapeHtml(it.volume || '')}) x ${it.qty || 1}`).join(', ');
+        const st = String(o.status || 'new').toLowerCase();
+        let stName = 'Новый';
+        if (st === 'confirmed') stName = 'Подтвержден';
+        else if (st === 'shipped') stName = 'Отправлен СДЭК';
+        else if (st === 'completed') stName = 'Выполнен';
+        else if (st === 'cancelled') stName = 'Отменен';
+
+        return `
+          <div class="vp-order-item-card">
+            <div class="vp-order-item-header">
+              <span class="vp-order-num">${escapeHtml(o.order_number)}</span>
+              <span class="vp-order-status-tag vp-order-status-${st}">${stName}</span>
+            </div>
+            <div style="font-size:12px; color:#8E8A85; margin-bottom:8px;">${dateStr} • Доставка: ${escapeHtml(o.delivery_type || 'СДЭК')}</div>
+            <div class="vp-order-lines">${itemsSummary || 'Состав заказа'}</div>
+            <div class="vp-order-total">Итого: ${formatPrice(o.total_price)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    body.innerHTML = `
+      <div class="vp-cabinet-user-badge">
+        <div class="vp-user-email">${escapeHtml(CURRENT_CUSTOMER.email)}</div>
+        <div style="font-size:13px; color:#A09B93; margin-bottom:12px;">${escapeHtml(CURRENT_CUSTOMER.name || 'Покупатель')} ${escapeHtml(CURRENT_CUSTOMER.phone || '')}</div>
+        <div>${discountPillHtml}</div>
+      </div>
+      <div style="font-size:14px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color:#C5A059; margin-bottom:14px;">История ваших заказов (${CUSTOMER_ORDERS.length})</div>
+      <div style="max-height: 280px; overflow-y: auto; padding-right: 4px; margin-bottom: 24px;">
+        ${ordersHtml}
+      </div>
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="button" class="vp-cabinet-btn-secondary" id="btnCabinetLogout">Выйти из аккаунта</button>
+      </div>
+    `;
+
+    const logoutBtn = document.getElementById('btnCabinetLogout');
+    if (logoutBtn) {
+      logoutBtn.onclick = async () => {
+        try {
+          await fetch('/api/customer/logout', { method: 'POST' });
+          CURRENT_CUSTOMER = null;
+          CUSTOMER_ORDERS = [];
+          updateCabinetUiState();
+          renderCabinetContent();
+          showToast('Вы вышли из личного кабинета');
+        } catch (e) {
+          console.error(e);
+        }
+      };
+    }
+  } else {
+    if (title) title.textContent = 'Вход в личный кабинет';
+    body.innerHTML = `
+      <p class="vp-auth-step-desc">
+        Введите вашу электронную почту. Мы мгновенно отправим 4-значный код для безопасного входа и применения скидок.
+      </p>
+      <div class="vp-cabinet-input-group">
+        <label class="vp-cabinet-label" for="cabinetEmailInput">Электронная почта</label>
+        <input type="email" id="cabinetEmailInput" class="vp-cabinet-input" placeholder="example@mail.ru" autocomplete="email">
+      </div>
+      <div id="cabinetOtpStep" style="display: none;">
+        <div class="vp-cabinet-input-group">
+          <label class="vp-cabinet-label" for="cabinetCodeInput">Код из письма (4 цифры)</label>
+          <input type="text" id="cabinetCodeInput" class="vp-cabinet-input vp-cabinet-otp-input" maxlength="4" placeholder="0000" inputmode="numeric">
+          <div id="cabinetDevHint" style="font-size: 12px; color: #E8D3A2; margin-top: 6px; display: none;"></div>
+        </div>
+        <button type="button" class="vp-cabinet-btn-primary" id="btnCabinetVerify">Войти в кабинет</button>
+      </div>
+      <button type="button" class="vp-cabinet-btn-primary" id="btnCabinetSendCode">Получить код входа</button>
+    `;
+
+    const sendBtn = document.getElementById('btnCabinetSendCode');
+    const verifyBtn = document.getElementById('btnCabinetVerify');
+    const emailInp = document.getElementById('cabinetEmailInput');
+    const codeInp = document.getElementById('cabinetCodeInput');
+    const otpStep = document.getElementById('cabinetOtpStep');
+    const devHint = document.getElementById('cabinetDevHint');
+
+    if (sendBtn && emailInp) {
+      sendBtn.onclick = async () => {
+        const email = emailInp.value.trim();
+        if (!email || !email.includes('@')) {
+          showToast('Пожалуйста, укажите корректный email');
+          emailInp.focus();
+          return;
+        }
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Отправка кода...';
+        try {
+          const res = await fetch('/api/customer/request-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.detail || data.message || 'Ошибка запроса кода');
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Получить код входа';
+            return;
+          }
+          showToast('Код отправлен на вашу почту!');
+          sendBtn.style.display = 'none';
+          emailInp.readOnly = true;
+          otpStep.style.display = 'block';
+          if (data.dev_code && devHint) {
+            devHint.style.display = 'block';
+            devHint.innerHTML = `✦ Быстрый тест (DEV): код <strong>${data.dev_code}</strong>`;
+            codeInp.value = data.dev_code;
+          }
+          codeInp.focus();
+        } catch (e) {
+          showToast('Не удалось отправить код. Проверьте интернет-соединение');
+          sendBtn.disabled = false;
+          sendBtn.textContent = 'Получить код входа';
+        }
+      };
+    }
+
+    if (verifyBtn && codeInp && emailInp) {
+      verifyBtn.onclick = async () => {
+        const email = emailInp.value.trim();
+        const code = codeInp.value.trim();
+        if (!code || code.length < 4) {
+          showToast('Введите 4-значный код');
+          codeInp.focus();
+          return;
+        }
+        verifyBtn.disabled = true;
+        verifyBtn.textContent = 'Проверка...';
+        try {
+          const res = await fetch('/api/customer/verify-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, code })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.detail || 'Неверный код подтверждения');
+            verifyBtn.disabled = false;
+            verifyBtn.textContent = 'Войти в кабинет';
+            return;
+          }
+          showToast('Успешный вход в личный кабинет!');
+          await refreshCustomerState();
+          renderCabinetContent();
+        } catch (e) {
+          showToast('Ошибка проверки кода');
+          verifyBtn.disabled = false;
+          verifyBtn.textContent = 'Войти в кабинет';
+        }
+      };
+    }
+  }
+}
+
+function initCustomerCabinet() {
+  // 1. Inject cabinet button into header-actions if not already present
+  const actions = document.querySelector('.header-actions');
+  if (actions && !document.getElementById('hdrCabinetBtn')) {
+    const btn = document.createElement('button');
+    btn.className = 'hdr-minimal-btn';
+    btn.id = 'hdrCabinetBtn';
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'Личный кабинет');
+    btn.title = 'Личный кабинет / Войти';
+    btn.onclick = openCustomerCabinet;
+    btn.style.position = 'relative';
+    btn.innerHTML = `
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+      <span class="cabinet-status-dot" id="cabinetStatusDot" style="display: none;"></span>
+    `;
+    const cartBtn = actions.querySelector('.trigger-cart');
+    if (cartBtn) {
+      actions.insertBefore(btn, cartBtn);
+    } else {
+      actions.appendChild(btn);
+    }
+  }
+
+  // 2. Inject modal dialog if not present
+  if (!document.getElementById('customerCabinetModalBackdrop')) {
+    const modalHtml = `
+      <div class="vp-cabinet-backdrop" id="customerCabinetModalBackdrop" role="dialog" aria-modal="true" aria-label="Личный кабинет">
+        <div class="vp-cabinet-dialog">
+          <div class="vp-cabinet-header">
+            <div class="vp-cabinet-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span id="cabinetModalTitle">Личный кабинет</span>
+            </div>
+            <button type="button" class="vp-cabinet-close" onclick="closeCustomerCabinet()" aria-label="Закрыть">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="vp-cabinet-body" id="customerCabinetBody"></div>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    const backdrop = document.getElementById('customerCabinetModalBackdrop');
+    if (backdrop) {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeCustomerCabinet();
+      });
+    }
+  }
+}
+
 function openCheckoutModal() {
   closeCart(); // Close cart drawer so it doesn't overlap/block checkout
   const backdrop = document.getElementById('checkoutModalBackdrop');
@@ -3389,6 +3668,15 @@ function openCheckoutModal() {
     backdrop.classList.add('active');
     lockBodyScroll();
     selectCartMessenger(selectedOrderMessenger);
+    updateCabinetUiState();
+
+    // Check discount eligibility if logged in
+    if (CURRENT_CUSTOMER && CURRENT_CUSTOMER.discount_used === 1 && appliedPromo && Number(appliedPromo.discountPercent) > 0) {
+      showToast('Скидка на 1-й заказ уже была использована для вашей почты. Сумма пересчитана.');
+      appliedPromo = null;
+      updateCartBadge();
+    }
+
     const totalEl = document.getElementById('checkoutDisplayTotal');
     if (totalEl) totalEl.textContent = formatPrice(getCartTotal());
   }
@@ -3409,8 +3697,133 @@ function initCheckoutForm() {
   const closeBtn = document.getElementById('btnCheckoutClose');
   const checkoutBackdrop = document.getElementById('checkoutModalBackdrop');
   const messengerButtons = document.querySelectorAll('.cms-btn');
-  const messengerHint = document.getElementById('checkoutMessengerHint');
-  const submitBtnText = document.getElementById('btnCheckoutSubmitText');
+
+  // Dynamically inject Email & OTP verification group if not in markup
+  if (form && !document.getElementById('checkoutEmailGroup')) {
+    const phoneGroup = form.querySelector('#orderPhone')?.closest('.form-group') || form.firstElementChild;
+    const emailGroupHtml = `
+      <div class="form-group" id="checkoutEmailGroup" style="margin-bottom: 1.25rem;">
+        <label class="form-label" for="orderEmail">Ваш Email (для подтверждения заказа) *</label>
+        <div style="display: flex; gap: 8px;">
+          <input type="email" id="orderEmail" name="email" class="form-input" placeholder="example@mail.ru" required style="flex: 1;">
+          <button type="button" class="btn btn-outline" id="btnCheckoutGetCode" style="white-space: nowrap; padding: 0 16px; font-size: 13px;">Получить код</button>
+        </div>
+        <div id="checkoutOtpSubgroup" style="display: none; margin-top: 10px; background: rgba(197, 160, 89, 0.08); border: 1px dashed rgba(197, 160, 89, 0.35); border-radius: 12px; padding: 12px 14px;">
+          <label class="form-label" for="orderOtpCode" style="font-size: 12px; color: #E8D3A2; margin-bottom: 6px;">Введите 4 цифры из письма *</label>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="orderOtpCode" maxlength="4" placeholder="0000" class="form-input" style="width: 110px; font-weight: 700; letter-spacing: 5px; text-align: center;">
+            <button type="button" class="btn btn-primary" id="btnCheckoutVerifyCode" style="padding: 0 16px; font-size: 13px;">Подтвердить</button>
+          </div>
+          <div id="checkoutOtpDevHint" style="font-size: 12px; color: #E8D3A2; margin-top: 6px; display: none;"></div>
+        </div>
+        <div id="checkoutVerifiedBadge" style="display: none; margin-top: 8px; font-size: 13px; color: #38DF7A; align-items: center; gap: 6px;">
+          ✓ Почта подтверждена (<span id="checkoutVerifiedEmailText"></span>)
+        </div>
+      </div>
+    `;
+    if (phoneGroup && phoneGroup.parentNode) {
+      phoneGroup.insertAdjacentHTML('afterend', emailGroupHtml);
+    } else {
+      form.insertAdjacentHTML('afterbegin', emailGroupHtml);
+    }
+  }
+
+  // Wire email and OTP verification within checkout form
+  const emailInput = document.getElementById('orderEmail');
+  const getCodeBtn = document.getElementById('btnCheckoutGetCode');
+  const otpSubgroup = document.getElementById('checkoutOtpSubgroup');
+  const otpCodeInput = document.getElementById('orderOtpCode');
+  const verifyCodeBtn = document.getElementById('btnCheckoutVerifyCode');
+  const devHint = document.getElementById('checkoutOtpDevHint');
+
+  if (getCodeBtn && emailInput) {
+    getCodeBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const email = emailInput.value.trim();
+      if (!email || !email.includes('@') || !email.includes('.')) {
+        showToast('Пожалуйста, укажите корректный адрес почты');
+        emailInput.focus();
+        return;
+      }
+      getCodeBtn.disabled = true;
+      getCodeBtn.textContent = 'Отправка...';
+      try {
+        const res = await fetch('/api/customer/request-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.detail || data.message || 'Ошибка отправки кода');
+          getCodeBtn.disabled = false;
+          getCodeBtn.textContent = 'Получить код';
+          return;
+        }
+        showToast('4-значный код отправлен на вашу почту!');
+        if (otpSubgroup) otpSubgroup.style.display = 'block';
+        getCodeBtn.style.display = 'none';
+        emailInput.readOnly = true;
+        if (data.dev_code && devHint) {
+          devHint.style.display = 'block';
+          devHint.innerHTML = `✦ Быстрый тест (DEV): код <strong>${data.dev_code}</strong>`;
+          if (otpCodeInput) otpCodeInput.value = data.dev_code;
+        }
+        if (otpCodeInput) otpCodeInput.focus();
+      } catch (err) {
+        showToast('Не удалось отправить код');
+        getCodeBtn.disabled = false;
+        getCodeBtn.textContent = 'Получить код';
+      }
+    });
+  }
+
+  if (verifyCodeBtn && otpCodeInput && emailInput) {
+    verifyCodeBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const email = emailInput.value.trim();
+      const code = otpCodeInput.value.trim();
+      const name = form.querySelector('[name="name"]')?.value.trim() || '';
+      const phone = form.querySelector('[name="phone"]')?.value.trim() || '';
+      if (!code || code.length < 4) {
+        showToast('Введите 4-значный код');
+        otpCodeInput.focus();
+        return;
+      }
+      verifyCodeBtn.disabled = true;
+      verifyCodeBtn.textContent = 'Проверка...';
+      try {
+        const res = await fetch('/api/customer/verify-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, code, name, phone })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.detail || 'Неверный код');
+          verifyCodeBtn.disabled = false;
+          verifyCodeBtn.textContent = 'Подтвердить';
+          return;
+        }
+        showToast('Почта успешно подтверждена!');
+        await refreshCustomerState();
+        updateCabinetUiState();
+
+        // Check if customer already used discount
+        if (CURRENT_CUSTOMER && CURRENT_CUSTOMER.discount_used === 1 && appliedPromo && Number(appliedPromo.discountPercent) > 0) {
+          showToast('Скидка на 1-й заказ уже была использована для этой почты. Сумма пересчитана.');
+          appliedPromo = null;
+          updateCartBadge();
+          const totalEl = document.getElementById('checkoutDisplayTotal');
+          if (totalEl) totalEl.textContent = formatPrice(getCartTotal());
+        }
+      } catch (err) {
+        showToast('Ошибка проверки кода');
+        verifyCodeBtn.disabled = false;
+        verifyCodeBtn.textContent = 'Подтвердить';
+      }
+    });
+  }
 
   if (messengerButtons.length) {
     messengerButtons.forEach((btn) => {
@@ -3439,17 +3852,25 @@ function initCheckoutForm() {
 
   if (!form) return;
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = form.querySelector('[name="name"]').value.trim();
-    const phone = form.querySelector('[name="phone"]').value.trim();
-    const delivery = form.querySelector('[name="delivery"]').value;
-    const address = form.querySelector('[name="address"]').value.trim();
-    const comment = form.querySelector('[name="comment"]').value.trim();
+    const name = form.querySelector('[name="name"]')?.value.trim();
+    const phone = form.querySelector('[name="phone"]')?.value.trim();
+    const email = form.querySelector('[name="email"]')?.value.trim();
+    const delivery = form.querySelector('[name="delivery"]')?.value;
+    const address = form.querySelector('[name="address"]')?.value.trim();
+    const comment = form.querySelector('[name="comment"]')?.value.trim();
     const consent = form.querySelector('[name="consent"]');
 
     if (!name || !phone) {
       showToast('Пожалуйста, заполните ваше имя и телефон');
+      return;
+    }
+
+    if (!CURRENT_CUSTOMER) {
+      showToast('Пожалуйста, подтвердите ваш Email 4-значным кодом перед оформлением заказа');
+      if (emailInput && !emailInput.value) emailInput.focus();
+      else if (otpCodeInput) otpCodeInput.focus();
       return;
     }
 
@@ -3460,6 +3881,52 @@ function initCheckoutForm() {
     }
 
     const total = getCartTotal();
+    const subtotal = getCartSubtotal();
+    const promoDiscount = appliedPromo && Number(appliedPromo.discountPercent) > 0
+      ? Math.round((subtotal * Number(appliedPromo.discountPercent)) / 100)
+      : 0;
+
+    // Send order to backend API for verification & DB record
+    const orderPayload = {
+      items: cart,
+      subtotal: subtotal,
+      discount_amount: promoDiscount,
+      promo_code: appliedPromo ? appliedPromo.code : '',
+      total_price: total,
+      delivery_type: delivery,
+      delivery_address: address || 'Уточнить при подтверждении',
+      comment: comment || '',
+      messenger: selectedOrderMessenger,
+      customer_name: name,
+      customer_phone: phone
+    };
+
+    let createdOrder = null;
+    try {
+      const resp = await fetch('/api/orders/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderPayload)
+      });
+      const respData = await resp.json();
+      if (!resp.ok) {
+        showToast(respData.detail || 'Не удалось оформить заказ');
+        if (respData.detail && respData.detail.includes('Скидка на первый заказ')) {
+          appliedPromo = null;
+          updateCartBadge();
+          const totalEl = document.getElementById('checkoutDisplayTotal');
+          if (totalEl) totalEl.textContent = formatPrice(getCartTotal());
+        }
+        return;
+      }
+      createdOrder = respData.order;
+    } catch (err) {
+      console.error('Order creation error:', err);
+      showToast('Ошибка при оформлении заказа. Попробуйте еще раз.');
+      return;
+    }
+
+    const orderNumber = createdOrder?.order_number || `VP-${Date.now().toString().slice(-6)}`;
     const itemsListText = cart.map((item, idx) => 
       `${idx + 1}. ${item.name} (${item.volume}) x ${item.qty} шт. = ${formatPrice(item.price * item.qty)}`
     ).join('\n');
@@ -3476,10 +3943,11 @@ function initCheckoutForm() {
       }
     }
 
-    const orderText = `🛍️ НОВЫЙ ЗАКАЗ — VOLODIUM PARFUM
+    const orderText = `🛍️ НОВЫЙ ЗАКАЗ #${orderNumber} — VOLODIUM PARFUM
 -----------------------------
 Клиент: ${name}
 Телефон: ${phone}
+Email: ${CURRENT_CUSTOMER.email}
 Канал связи: ${selectedOrderMessenger}
 Доставка: ${delivery}
 Адрес / ПВЗ: ${address || 'Уточнить при подтверждении'}
@@ -3489,17 +3957,18 @@ ${giftInfo}${promoInfo}ИТОГО К ОПЛАТЕ: ${formatPrice(total)}
 СОСТАВ ЗАКАЗА:
 ${itemsListText}
 -----------------------------
-После отправки менеджер свяжется для отправки реквизитов и трек-номера СДЭК.`;
+Заказ зафиксирован в системе. Менеджер свяжется для подтверждения и отправки трек-номера СДЭК.`;
 
-    // Clear cart, mark order completed and show congratulations
+    // Clear cart, mark order completed and close modals
     cart = [];
     saveCart();
     updateCartBadge();
     markOrderCompleted();
     closeCheckoutModal();
     closeCart();
+    refreshCustomerState();
 
-    // Trigger messenger-specific routing using live ACTIVE_CONTACTS
+    // Trigger messenger-specific routing
     const cfg = getCheckoutMessengerMeta(selectedOrderMessenger);
     cfg.send(orderText);
   });

@@ -857,6 +857,25 @@
           <input type="tel" id="orderPhone" name="phone" class="form-input" placeholder="+7 (999) 000-00-00" required>
         </div>
 
+        <div class="form-group" id="checkoutEmailGroup">
+          <label class="form-label" for="orderEmail">Ваш Email (для подтверждения заказа) *</label>
+          <div style="display: flex; gap: 8px;">
+            <input type="email" id="orderEmail" name="email" class="form-input" placeholder="example@mail.ru" required style="flex: 1;">
+            <button type="button" class="btn btn-outline" id="btnCheckoutGetCode" style="white-space: nowrap; padding: 0 16px; font-size: 13px;">Получить код</button>
+          </div>
+          <div id="checkoutOtpSubgroup" style="display: none; margin-top: 10px; background: rgba(197, 160, 89, 0.08); border: 1px dashed rgba(197, 160, 89, 0.35); border-radius: 12px; padding: 12px 14px;">
+            <label class="form-label" for="orderOtpCode" style="font-size: 12px; color: #E8D3A2; margin-bottom: 6px;">Введите 4 цифры из письма *</label>
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="orderOtpCode" maxlength="4" placeholder="0000" class="form-input" style="width: 110px; font-weight: 700; letter-spacing: 5px; text-align: center;">
+              <button type="button" class="btn btn-primary" id="btnCheckoutVerifyCode" style="padding: 0 16px; font-size: 13px;">Подтвердить</button>
+            </div>
+            <div id="checkoutOtpDevHint" style="font-size: 12px; color: #E8D3A2; margin-top: 6px; display: none;"></div>
+          </div>
+          <div id="checkoutVerifiedBadge" style="display: none; margin-top: 8px; font-size: 13px; color: #38DF7A; align-items: center; gap: 6px;">
+            ✓ Почта подтверждена (<span id="checkoutVerifiedEmailText"></span>)
+          </div>
+        </div>
+
         <div class="form-group">
           <label class="form-label" for="orderDelivery">Способ доставки</label>
           <select id="orderDelivery" name="delivery" class="form-input" style="cursor: pointer;">

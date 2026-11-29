@@ -115,3 +115,29 @@ def test_maintenance_mode_middleware():
     admin_resp = client.get(admin_path)
     # Admin returns 404 (cloaked without token) or 200, but NOT 503 maintenance
     assert admin_resp.status_code != 503
+
+    # Turn OFF maintenance mode
+    db.set_maintenance_status(False)
+
+
+def test_guest_order_creation():
+    db.set_maintenance_status(False)
+    guest_payload = {
+        "items": [{"id": "p2", "name": "Baccarat Rouge 540", "volume": "10 мл", "qty": 1, "price": 4500}],
+        "subtotal": 4500,
+        "discount_amount": 0,
+        "promo_code": "",
+        "total_price": 4500,
+        "delivery_type": "СДЭК",
+        "delivery_address": "Санкт-Петербург",
+        "messenger": "Telegram",
+        "customer_name": "Илья",
+        "customer_phone": "+79991234567"
+    }
+    # No cookies or session token passed
+    resp = client.post("/api/orders/create", json=guest_payload)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["ok"] is True
+    assert data["order"]["customer_name"] == "Илья"
+    assert data["order"]["order_number"].startswith("VP-")

@@ -819,6 +819,7 @@ class OrderCreatePayload(BaseModel):
     messenger: str = "Telegram"
     customer_name: Optional[str] = ""
     customer_phone: Optional[str] = ""
+    customer_email: Optional[str] = ""
 
 
 def resolve_customer_from_request(request: Request) -> Optional[Dict[str, Any]]:
@@ -918,23 +919,27 @@ async def customer_logout(request: Request, response: Response):
 @app.post("/api/orders/create")
 async def api_order_create(payload: OrderCreatePayload, request: Request):
     cust = resolve_customer_from_request(request)
-    if not cust:
-        raise HTTPException(status_code=401, detail="Для оформления заказа необходимо подтвердить почту кодом")
 
     promo = payload.promo_code.strip().upper()
     has_discount = payload.discount_amount > 0 or promo in ("СТАРТ", "START")
-    if has_discount:
+    if has_discount and cust:
         if cust.get("discount_used") == 1:
             raise HTTPException(
                 status_code=400,
                 detail="Скидка на первый заказ уже была использована для этой почты. Заказ можно оформить по обычной цене.",
             )
 
+    order_email = (
+        (cust.get("email") if cust else "")
+        or (payload.customer_email or "").strip()
+        or "guest@volodiumparfum.ru"
+    )
+
     order_data = {
-        "customer_id": cust["id"],
-        "customer_email": cust["email"],
-        "customer_name": (payload.customer_name or cust.get("name") or "").strip(),
-        "customer_phone": (payload.customer_phone or cust.get("phone") or "").strip(),
+        "customer_id": cust["id"] if cust else None,
+        "customer_email": order_email,
+        "customer_name": (payload.customer_name or (cust.get("name") if cust else "") or "").strip(),
+        "customer_phone": (payload.customer_phone or (cust.get("phone") if cust else "") or "").strip(),
         "messenger": payload.messenger.strip() or "Telegram",
         "delivery_type": payload.delivery_type.strip(),
         "delivery_address": payload.delivery_address.strip(),

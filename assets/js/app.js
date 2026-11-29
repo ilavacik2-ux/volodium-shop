@@ -3968,59 +3968,11 @@ function renderCabinetContent() {
 }
 
 function initCustomerCabinet() {
-  // 1. Inject cabinet button into header-actions if not already present
-  const actions = document.querySelector('.header-actions');
-  if (actions && !document.getElementById('hdrCabinetBtn')) {
-    const btn = document.createElement('button');
-    btn.className = 'hdr-minimal-btn';
-    btn.id = 'hdrCabinetBtn';
-    btn.type = 'button';
-    btn.setAttribute('aria-label', 'Личный кабинет');
-    btn.title = 'Личный кабинет / Войти';
-    btn.onclick = openCustomerCabinet;
-    btn.style.position = 'relative';
-    btn.innerHTML = `
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-        <circle cx="12" cy="7" r="4"/>
-      </svg>
-      <span class="cabinet-status-dot" id="cabinetStatusDot" style="display: none;"></span>
-    `;
-    const cartBtn = actions.querySelector('.trigger-cart');
-    if (cartBtn) {
-      actions.insertBefore(btn, cartBtn);
-    } else {
-      actions.appendChild(btn);
-    }
-  }
-
-  // 2. Inject modal dialog if not present
-  if (!document.getElementById('customerCabinetModalBackdrop')) {
-    const modalHtml = `
-      <div class="vp-cabinet-backdrop" id="customerCabinetModalBackdrop" role="dialog" aria-modal="true" aria-label="Личный кабинет">
-        <div class="vp-cabinet-dialog">
-          <div class="vp-cabinet-header">
-            <div class="vp-cabinet-title">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              <span id="cabinetModalTitle">Личный кабинет</span>
-            </div>
-            <button type="button" class="vp-cabinet-close" onclick="closeCustomerCabinet()" aria-label="Закрыть">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>
-          <div class="vp-cabinet-body" id="customerCabinetBody"></div>
-        </div>
-      </div>
-    `;
-    document.body.insertAdjacentHTML('beforeend', modalHtml);
-
-    const backdrop = document.getElementById('customerCabinetModalBackdrop');
-    if (backdrop) {
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) closeCustomerCabinet();
-      });
-    }
-  }
+  // Email login & customer cabinet is temporarily disabled by request
+  const existingBtn = document.getElementById('hdrCabinetBtn');
+  if (existingBtn) existingBtn.remove();
+  const existingModal = document.getElementById('customerCabinetModalBackdrop');
+  if (existingModal) existingModal.remove();
 }
 
 function openCheckoutModal() {
@@ -4060,136 +4012,9 @@ function initCheckoutForm() {
   const checkoutBackdrop = document.getElementById('checkoutModalBackdrop');
   const messengerButtons = document.querySelectorAll('.cms-btn');
 
-  // Dynamically inject Email & OTP verification group if not in markup
-  if (form && !document.getElementById('checkoutEmailGroup')) {
-    const phoneGroup = form.querySelector('#orderPhone')?.closest('.form-group') || form.firstElementChild;
-    const emailGroupHtml = `
-      <div class="form-group" id="checkoutEmailGroup" style="margin-bottom: 1.25rem;">
-        <label class="form-label" for="orderEmail">Ваш Email (для подтверждения заказа) *</label>
-        <div style="display: flex; gap: 8px;">
-          <input type="email" id="orderEmail" name="email" class="form-input" placeholder="example@mail.ru" required style="flex: 1;">
-          <button type="button" class="btn btn-outline" id="btnCheckoutGetCode" style="white-space: nowrap; padding: 0 16px; font-size: 13px;">Получить код</button>
-        </div>
-        <div id="checkoutOtpSubgroup" style="display: none; margin-top: 10px; background: rgba(129, 32, 32, 0.04); border: 1px dashed rgba(129, 32, 32, 0.25); border-radius: 12px; padding: 12px 14px;">
-          <label class="form-label" for="orderOtpCode" style="font-size: 12px; color: #5A5455; margin-bottom: 6px; font-weight: 500;">Введите 4 цифры из письма *</label>
-          <div style="display: flex; gap: 8px;">
-            <input type="text" id="orderOtpCode" maxlength="4" placeholder="0000" class="form-input" style="width: 110px; font-weight: 700; letter-spacing: 5px; text-align: center;">
-            <button type="button" class="btn btn-primary" id="btnCheckoutVerifyCode" style="padding: 0 16px; font-size: 13px;">Подтвердить</button>
-          </div>
-          <div id="checkoutOtpDevHint" style="font-size: 12px; color: #812020; margin-top: 8px; display: none; line-height: 1.4;"></div>
-        </div>
-        <div id="checkoutVerifiedBadge" style="display: none; margin-top: 8px; font-size: 13px; color: #16A34A; font-weight: 600; align-items: center; gap: 6px;">
-          ✓ Почта подтверждена (<span id="checkoutVerifiedEmailText"></span>)
-        </div>
-      </div>
-    `;
-    if (phoneGroup && phoneGroup.parentNode) {
-      phoneGroup.insertAdjacentHTML('afterend', emailGroupHtml);
-    } else {
-      form.insertAdjacentHTML('afterbegin', emailGroupHtml);
-    }
-  }
-
-  // Wire email and OTP verification within checkout form
-  const emailInput = document.getElementById('orderEmail');
-  const getCodeBtn = document.getElementById('btnCheckoutGetCode');
-  const otpSubgroup = document.getElementById('checkoutOtpSubgroup');
-  const otpCodeInput = document.getElementById('orderOtpCode');
-  const verifyCodeBtn = document.getElementById('btnCheckoutVerifyCode');
-  const devHint = document.getElementById('checkoutOtpDevHint');
-
-  if (getCodeBtn && emailInput) {
-    getCodeBtn.addEventListener('click', async (e) => {
-      e.preventDefault();
-      const email = emailInput.value.trim();
-      if (!email || !email.includes('@') || !email.includes('.')) {
-        showToast('Пожалуйста, укажите корректный адрес почты');
-        emailInput.focus();
-        return;
-      }
-      getCodeBtn.disabled = true;
-      getCodeBtn.textContent = 'Отправка...';
-      try {
-        const res = await fetch('/api/customer/request-code', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(data.detail || data.message || 'Ошибка отправки кода');
-          getCodeBtn.disabled = false;
-          getCodeBtn.textContent = 'Получить код';
-          return;
-        }
-        showToast(data.message || '4-значный код отправлен на вашу почту!');
-        if (otpSubgroup) otpSubgroup.style.display = 'block';
-        getCodeBtn.style.display = 'none';
-        emailInput.readOnly = true;
-        if (data.dev_code && devHint) {
-          devHint.style.display = 'block';
-          if (data.smtp_configured === false) {
-            devHint.innerHTML = `✦ Код для оформления: <strong style="font-size: 14px; letter-spacing: 1px;">${data.dev_code}</strong> <br><span style="font-size: 11px; color: #76726B;">(почтовый сервер еще не настроен)</span>`;
-          } else {
-            devHint.innerHTML = `✦ Код отправлен на почту. Быстрый тест: <strong>${data.dev_code}</strong>`;
-          }
-          if (otpCodeInput) otpCodeInput.value = data.dev_code;
-        }
-        if (otpCodeInput) otpCodeInput.focus();
-      } catch (err) {
-        showToast('Не удалось отправить код');
-        getCodeBtn.disabled = false;
-        getCodeBtn.textContent = 'Получить код';
-      }
-    });
-  }
-
-  if (verifyCodeBtn && otpCodeInput && emailInput) {
-    verifyCodeBtn.addEventListener('click', async (e) => {
-      e.preventDefault();
-      const email = emailInput.value.trim();
-      const code = otpCodeInput.value.trim();
-      const name = form.querySelector('[name="name"]')?.value.trim() || '';
-      const phone = form.querySelector('[name="phone"]')?.value.trim() || '';
-      if (!code || code.length < 4) {
-        showToast('Введите 4-значный код');
-        otpCodeInput.focus();
-        return;
-      }
-      verifyCodeBtn.disabled = true;
-      verifyCodeBtn.textContent = 'Проверка...';
-      try {
-        const res = await fetch('/api/customer/verify-code', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, code, name, phone })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showToast(data.detail || 'Неверный код');
-          verifyCodeBtn.disabled = false;
-          verifyCodeBtn.textContent = 'Подтвердить';
-          return;
-        }
-        showToast('Почта успешно подтверждена!');
-        await refreshCustomerState();
-        updateCabinetUiState();
-
-        // Check if customer already used discount
-        if (CURRENT_CUSTOMER && CURRENT_CUSTOMER.discount_used === 1 && appliedPromo && Number(appliedPromo.discountPercent) > 0) {
-          showToast('Скидка на 1-й заказ уже была использована для этой почты. Сумма пересчитана.');
-          appliedPromo = null;
-          updateCartBadge();
-          const totalEl = document.getElementById('checkoutDisplayTotal');
-          if (totalEl) totalEl.textContent = formatPrice(getCartTotal());
-        }
-      } catch (err) {
-        showToast('Ошибка проверки кода');
-        verifyCodeBtn.disabled = false;
-        verifyCodeBtn.textContent = 'Подтвердить';
-      }
-    });
-  }
+  // Email OTP verification in checkout is temporarily disabled
+  const existingEmailGroup = document.getElementById('checkoutEmailGroup');
+  if (existingEmailGroup) existingEmailGroup.remove();
 
   if (messengerButtons.length) {
     messengerButtons.forEach((btn) => {
@@ -4233,13 +4058,6 @@ function initCheckoutForm() {
       return;
     }
 
-    if (!CURRENT_CUSTOMER) {
-      showToast('Пожалуйста, подтвердите ваш Email 4-значным кодом перед оформлением заказа');
-      if (emailInput && !emailInput.value) emailInput.focus();
-      else if (otpCodeInput) otpCodeInput.focus();
-      return;
-    }
-
     if (consent && !consent.checked) {
       showToast('Необходимо подтвердить согласие на обработку персональных данных (152-ФЗ)');
       consent.focus();
@@ -4264,7 +4082,8 @@ function initCheckoutForm() {
       comment: comment || '',
       messenger: selectedOrderMessenger,
       customer_name: name,
-      customer_phone: phone
+      customer_phone: phone,
+      customer_email: (CURRENT_CUSTOMER && CURRENT_CUSTOMER.email) || email || ''
     };
 
     let createdOrder = null;
@@ -4309,12 +4128,12 @@ function initCheckoutForm() {
       }
     }
 
+    const customerEmailLine = (CURRENT_CUSTOMER && CURRENT_CUSTOMER.email) ? `Email: ${CURRENT_CUSTOMER.email}\n` : (email ? `Email: ${email}\n` : '');
     const orderText = `🛍️ НОВЫЙ ЗАКАЗ #${orderNumber} — VOLODIUM PARFUM
 -----------------------------
 Клиент: ${name}
 Телефон: ${phone}
-Email: ${CURRENT_CUSTOMER.email}
-Канал связи: ${selectedOrderMessenger}
+${customerEmailLine}Канал связи: ${selectedOrderMessenger}
 Доставка: ${delivery}
 Адрес / ПВЗ: ${address || 'Уточнить при подтверждении'}
 ${comment ? `Пожелания: ${comment}\n` : ''}

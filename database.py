@@ -1857,7 +1857,7 @@ def create_order(order_data: Dict[str, Any]) -> Dict[str, Any]:
 
     customer_email = normalize_email(order_data.get("customer_email") or "")
     if not customer_email:
-        raise ValueError("Customer email is required")
+        customer_email = "guest@volodiumparfum.ru"
 
     items = order_data.get("items") or []
     items_json = json.dumps(items, ensure_ascii=False) if isinstance(items, list) else str(order_data.get("items_json") or "[]")

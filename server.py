@@ -78,6 +78,7 @@ UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 GATE_COOKIE_NAME = "vp_gate"
 SESSION_COOKIE_NAME = "vp_session"
+CUSTOMER_COOKIE_NAME = "vp_customer_session"
 IS_PROD = VP_ENV == "production"
 
 NOT_FOUND_HTML = """<!doctype html>
@@ -85,6 +86,138 @@ NOT_FOUND_HTML = """<!doctype html>
 <title>404 Not Found</title>
 <style>body{font-family:system-ui,-apple-system,sans-serif;background:#FAF8F5;color:#111216;display:grid;place-items:center;min-height:100vh;margin:0}main{text-align:center;padding:24px}h1{font-size:48px;margin:0 0 8px;font-weight:500}p{margin:0;color:#5A5455}</style>
 </head><body><main><h1>404</h1><p>Страница не найдена</p></main></body></html>"""
+
+
+def render_maintenance_html(custom_message: str = "") -> str:
+    msg = custom_message or "На сайте ведутся плановые технические работы. Скоро вернемся!"
+    return f"""<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Технические работы — VOLODIUM PARFUM</title>
+    <style>
+        :root {{
+            --bg-color: #0c0d10;
+            --card-bg: #14161d;
+            --accent-gold: #C5A059;
+            --text-main: #FAF8F5;
+            --text-muted: #8E8A85;
+        }}
+        * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+        body {{
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: grid;
+            place-items: center;
+            min-height: 100vh;
+            padding: 24px;
+            background-image: radial-gradient(circle at 50% 20%, rgba(197, 160, 89, 0.08) 0%, transparent 60%);
+        }}
+        .m-card {{
+            background: var(--card-bg);
+            border: 1px solid rgba(197, 160, 89, 0.22);
+            border-radius: 24px;
+            padding: 48px 36px;
+            max-width: 520px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+        }}
+        .brand {{
+            font-size: 13px;
+            letter-spacing: 3.5px;
+            text-transform: uppercase;
+            color: var(--accent-gold);
+            margin-bottom: 24px;
+            font-weight: 600;
+        }}
+        .gear-badge {{
+            width: 72px;
+            height: 72px;
+            margin: 0 auto 28px;
+            background: rgba(197, 160, 89, 0.1);
+            border: 1px solid rgba(197, 160, 89, 0.35);
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-size: 32px;
+            animation: pulse 3s infinite ease-in-out;
+        }}
+        @keyframes pulse {{
+            0%, 100% {{ transform: scale(1); opacity: 0.9; }}
+            50% {{ transform: scale(1.05); opacity: 1; border-color: var(--accent-gold); }}
+        }}
+        h1 {{
+            font-size: 26px;
+            font-weight: 600;
+            line-height: 1.3;
+            margin-bottom: 14px;
+            color: var(--text-main);
+            letter-spacing: -0.3px;
+        }}
+        p {{
+            font-size: 15px;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 32px;
+        }}
+        .actions {{
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }}
+        .btn {{
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px 20px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }}
+        .btn-tg {{
+            background: #2AABEE;
+            color: #FFFFFF;
+        }}
+        .btn-tg:hover {{
+            background: #229ED9;
+            transform: translateY(-1px);
+        }}
+        .btn-wa {{
+            background: #25D366;
+            color: #FFFFFF;
+        }}
+        .btn-wa:hover {{
+            background: #20BD5A;
+            transform: translateY(-1px);
+        }}
+        .footer-note {{
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.35);
+            margin-top: 24px;
+            margin-bottom: 0;
+        }}
+    </style>
+</head>
+<body>
+    <main class="m-card">
+        <div class="brand">VOLODIUM PARFUM</div>
+        <div class="gear-badge">✦</div>
+        <h1>Техническое обслуживание</h1>
+        <p>{msg}</p>
+        <div class="actions">
+            <a href="https://t.me/volodiumparfum" target="_blank" rel="noopener" class="btn btn-tg">Связаться в Telegram</a>
+            <a href="https://wa.me/79094442617" target="_blank" rel="noopener" class="btn btn-wa">Написать в WhatsApp</a>
+        </div>
+        <p class="footer-note">Приносим извинения за временные неудобства</p>
+    </main>
+</body>
+</html>"""
 
 
 def not_found_response() -> HTMLResponse:
@@ -96,6 +229,57 @@ def not_found_response() -> HTMLResponse:
             "Cache-Control": "no-store, no-cache, must-revalidate",
         },
     )
+
+
+def send_otp_email(email: str, code: str) -> bool:
+    smtp_host = os.environ.get("SMTP_HOST", "").strip()
+    smtp_port = int(os.environ.get("SMTP_PORT", "465"))
+    smtp_user = os.environ.get("SMTP_USER", "").strip()
+    smtp_pass = os.environ.get("SMTP_PASS", "").strip()
+    smtp_from = os.environ.get("SMTP_FROM", smtp_user or "order@volodium-parfum.ru").strip()
+
+    print(f"[AUTH DEV] OTP Code for {email}: {code}", flush=True)
+
+    if not (smtp_host and smtp_user and smtp_pass):
+        return True
+
+    try:
+        import smtplib
+        from email.mime.text import MIMEText
+        from email.mime.multipart import MIMEMultipart
+
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = f"Ваш код авторизации VOLODIUM PARFUM: {code}"
+        msg["From"] = f"VOLODIUM PARFUM <{smtp_from}>"
+        msg["To"] = email
+
+        text_content = f"Здравствуйте!\n\nВаш 4-значный код для входа и оформления заказа: {code}\nКод действителен в течение 10 минут.\n\nVOLODIUM PARFUM"
+        html_content = f"""
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0c0d10; color: #FAF8F5; padding: 40px 20px; text-align: center;">
+            <div style="max-width: 480px; margin: 0 auto; background: #16171d; border: 1px solid rgba(197, 160, 89, 0.25); border-radius: 16px; padding: 36px 24px;">
+                <h1 style="font-size: 20px; letter-spacing: 2px; text-transform: uppercase; color: #FAF8F5; margin-bottom: 24px;">VOLODIUM PARFUM</h1>
+                <p style="font-size: 15px; color: #c4bfb6; line-height: 1.5; margin-bottom: 28px;">Ваш одноразовый код для подтверждения почты и оформления заказа:</p>
+                <div style="font-size: 38px; font-weight: 700; letter-spacing: 8px; color: #E8D3A2; background: rgba(197, 160, 89, 0.08); border: 1px dashed #C5A059; border-radius: 12px; padding: 18px 0; margin-bottom: 24px;">{code}</div>
+                <p style="font-size: 13px; color: #87827b; margin-bottom: 0;">Код действителен в течение 10 минут. Если вы не запрашивали этот код, просто проигнорируйте письмо.</p>
+            </div>
+        </div>
+        """
+        msg.attach(MIMEText(text_content, "plain", "utf-8"))
+        msg.attach(MIMEText(html_content, "html", "utf-8"))
+
+        if smtp_port == 465:
+            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=10.0) as s:
+                s.login(smtp_user, smtp_pass)
+                s.send_message(msg)
+        else:
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=10.0) as s:
+                s.starttls()
+                s.login(smtp_user, smtp_pass)
+                s.send_message(msg)
+        return True
+    except Exception as e:
+        print(f"[AUTH ERROR] Failed to send email to {email}: {e}", flush=True)
+        return False
 
 
 # ==============================================================================
@@ -276,6 +460,31 @@ async def security_cloak_middleware(request: Request, call_next):
             has_sess_cookie = bool((request.cookies.get(SESSION_COOKIE_NAME) or "").strip())
             if not (has_gate or has_bearer or has_sess_cookie):
                 return not_found_response()
+
+    # Maintenance mode check for non-admin traffic
+    maint = db.get_maintenance_status()
+    if maint.get("enabled"):
+        is_admin_req = (
+            lower_path.startswith(VP_ADMIN_PATH.lower())
+            or lower_path.startswith("/_atelier_assets")
+            or lower_path.startswith("/api/admin/")
+            or lower_path.startswith("/api/auth/")
+            or bool(resolve_gate_from_request(request))
+            or bool((request.cookies.get(SESSION_COOKIE_NAME) or "").strip())
+        )
+        if not is_admin_req:
+            if lower_path.startswith("/api/"):
+                return JSONResponse(
+                    {"error": "maintenance", "maintenance": True, "message": maint.get("message")},
+                    status_code=503,
+                    headers={"Retry-After": "300"},
+                )
+            if not (lower_path.startswith("/assets/") or lower_path in ("/favicon.ico", "/favicon.svg")):
+                return HTMLResponse(
+                    content=render_maintenance_html(maint.get("message")),
+                    status_code=503,
+                    headers={"Retry-After": "300", "Cache-Control": "no-store, no-cache, must-revalidate"},
+                )
 
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -572,13 +781,169 @@ async def api_health():
 @app.get("/api/bootstrap")
 async def api_bootstrap():
     """Live storefront payload (no secrets exposed)."""
+    maint = db.get_maintenance_status()
     return {
         "perfumes": db.get_all_perfumes(active_only=True),
         "aromaboxes": db.get_all_aromaboxes(active_only=True),
         "secretBoxes": db.get_all_secret_boxes(active_only=True),
         "siteContent": db.get_site_content(),
+        "maintenance": maint.get("enabled", False),
         "updatedAt": int(time.time()),
     }
+
+
+# ==============================================================================
+# CUSTOMER AUTHENTICATION & ORDERS API
+# ==============================================================================
+
+class CustomerRequestCodePayload(BaseModel):
+    email: str
+
+
+class CustomerVerifyCodePayload(BaseModel):
+    email: str
+    code: str
+    name: Optional[str] = ""
+    phone: Optional[str] = ""
+
+
+class OrderCreatePayload(BaseModel):
+    items: List[Dict[str, Any]]
+    subtotal: int
+    discount_amount: int = 0
+    promo_code: str = ""
+    total_price: int
+    delivery_type: str = ""
+    delivery_address: str = ""
+    comment: str = ""
+    messenger: str = "Telegram"
+    customer_name: Optional[str] = ""
+    customer_phone: Optional[str] = ""
+
+
+def resolve_customer_from_request(request: Request) -> Optional[Dict[str, Any]]:
+    token = request.cookies.get(CUSTOMER_COOKIE_NAME)
+    if not token:
+        auth_hdr = request.headers.get("authorization") or ""
+        if auth_hdr.lower().startswith("bearer "):
+            token = auth_hdr[7:].strip()
+    if not token:
+        return None
+    return db.get_customer_by_session(token)
+
+
+@app.post("/api/customer/request-code")
+async def customer_request_code(payload: CustomerRequestCodePayload, request: Request):
+    email = payload.email.strip().lower()
+    if not email or "@" not in email or "." not in email:
+        raise HTTPException(status_code=400, detail="Укажите корректный email адрес")
+
+    ip = get_client_ip(request)
+    rl_key = f"otp:{ip}:{email}"
+    is_locked, remain = db.check_rate_limit(rl_key)
+    if is_locked:
+        mins = max(1, (remain + 59) // 60)
+        raise HTTPException(status_code=429, detail=f"Слишком много запросов кода. Попробуйте через {mins} мин.")
+
+    code = f"{secrets.randbelow(9000) + 1000}"
+    db.create_auth_code(email, code)
+    db.record_rate_limit_fail(rl_key, 6, 10)
+    send_otp_email(email, code)
+
+    res: Dict[str, Any] = {
+        "status": "ok",
+        "message": "Код подтверждения отправлен на вашу почту",
+    }
+    if VP_ENV == "development":
+        res["dev_code"] = code
+    return res
+
+
+@app.post("/api/customer/verify-code")
+async def customer_verify_code(payload: CustomerVerifyCodePayload, request: Request, response: Response):
+    email = payload.email.strip().lower()
+    code = payload.code.strip()
+    if not email or not code:
+        raise HTTPException(status_code=400, detail="Email и код обязательны для заполнения")
+
+    ok, msg = db.verify_auth_code(email, code)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+
+    cust = db.get_or_create_customer(email, payload.name or "", payload.phone or "")
+    ip = get_client_ip(request)
+    ua = request.headers.get("user-agent") or ""
+    raw_token = db.create_customer_session(cust["id"], ip=ip, user_agent=ua)
+
+    response.set_cookie(
+        key=CUSTOMER_COOKIE_NAME,
+        value=raw_token,
+        max_age=30 * 86400,
+        httponly=True,
+        samesite="lax",
+        secure=IS_PROD,
+        path="/",
+    )
+    return {"status": "ok", "customer": cust, "session_token": raw_token}
+
+
+@app.get("/api/customer/me")
+async def customer_me(request: Request):
+    cust = resolve_customer_from_request(request)
+    if not cust:
+        return {"authenticated": False, "customer": None, "orders": []}
+    orders = db.get_customer_orders(cust["id"])
+    return {
+        "authenticated": True,
+        "customer": cust,
+        "orders": orders,
+        "can_use_discount": cust.get("discount_used") != 1,
+    }
+
+
+@app.post("/api/customer/logout")
+async def customer_logout(request: Request, response: Response):
+    token = request.cookies.get(CUSTOMER_COOKIE_NAME)
+    if token:
+        db.revoke_customer_session(token)
+    response.delete_cookie(CUSTOMER_COOKIE_NAME, path="/")
+    return {"status": "ok"}
+
+
+@app.post("/api/orders/create")
+async def api_order_create(payload: OrderCreatePayload, request: Request):
+    cust = resolve_customer_from_request(request)
+    if not cust:
+        raise HTTPException(status_code=401, detail="Для оформления заказа необходимо подтвердить почту кодом")
+
+    promo = payload.promo_code.strip().upper()
+    has_discount = payload.discount_amount > 0 or promo in ("СТАРТ", "START")
+    if has_discount:
+        if cust.get("discount_used") == 1:
+            raise HTTPException(
+                status_code=400,
+                detail="Скидка на первый заказ уже была использована для этой почты. Заказ можно оформить по обычной цене.",
+            )
+
+    order_data = {
+        "customer_id": cust["id"],
+        "customer_email": cust["email"],
+        "customer_name": (payload.customer_name or cust.get("name") or "").strip(),
+        "customer_phone": (payload.customer_phone or cust.get("phone") or "").strip(),
+        "messenger": payload.messenger.strip() or "Telegram",
+        "delivery_type": payload.delivery_type.strip(),
+        "delivery_address": payload.delivery_address.strip(),
+        "comment": payload.comment.strip(),
+        "items": payload.items,
+        "subtotal": payload.subtotal,
+        "discount_amount": payload.discount_amount if has_discount else 0,
+        "promo_code": promo if has_discount else "",
+        "total_price": payload.total_price,
+        "status": "new",
+    }
+    created = db.create_order(order_data)
+    return {"status": "ok", "order": created}
+
 
 
 # ==============================================================================

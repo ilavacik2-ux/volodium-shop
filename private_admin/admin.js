@@ -2159,8 +2159,8 @@
     wrap.innerHTML = draftPromoCodes.map((pc, idx) => `
       <div class="vp-promo-row" data-promo-idx="${idx}">
         <input type="text" data-pfield="code" value="${esc(pc.code)}" placeholder="КОД" style="text-transform:uppercase;font-weight:700;">
-        <input type="number" data-pfield="discountPercent" value="${Number(pc.discountPercent || 10)}" min="1" max="80" title="Скидка %">
-        <input type="text" data-pfield="label" value="${esc(pc.label || '')}" placeholder="Описание">
+        <input type="number" data-pfield="discountPercent" value="${pc.discountPercent != null && pc.discountPercent !== '' ? Number(pc.discountPercent) : 0}" min="0" max="80" title="Скидка % (0 для подарка к заказу)" placeholder="0% (подарок)">
+        <input type="text" data-pfield="label" value="${esc(pc.label || '')}" placeholder="Описание / Подарок (например: Дополнительный бокс)">
         <label class="vp-checkbox-row" title="Активен"><input type="checkbox" data-pfield="active" ${pc.active !== false ? 'checked' : ''}></label>
         <button type="button" class="vp-btn vp-btn-danger-outline vp-btn-xs" data-remove-promo="${idx}">✕</button>
       </div>
@@ -2182,6 +2182,12 @@
     $('cmMinOrder').value = cm.minOrderThreshold != null ? cm.minOrderThreshold : 3500;
     $('cmFreeDelivery').value = cm.freeDeliveryThreshold != null ? cm.freeDeliveryThreshold : 5000;
     draftPromoCodes = JSON.parse(JSON.stringify(Array.isArray(cm.promoCodes) ? cm.promoCodes : []));
+    draftPromoCodes.forEach(pc => {
+      if ((pc.code === 'МАМА' || pc.code === 'MAMA') && Number(pc.discountPercent) <= 1) {
+        pc.discountPercent = 0;
+        if (!pc.label) pc.label = 'Дополнительный бокс в подарок';
+      }
+    });
     renderPromoCodesList();
 
     $('cmTgHandle').value = ct.telegramHandle || 'volodiumparfum';
@@ -2203,7 +2209,7 @@
 
   function bindCommerceEvents() {
     $('cmAddPromoBtn').addEventListener('click', () => {
-      draftPromoCodes.push({ code: 'NEW10', discountPercent: 10, active: true, label: 'Скидка 10%' });
+      draftPromoCodes.push({ code: 'MAMA', discountPercent: 0, active: true, label: 'Дополнительный бокс в подарок' });
       renderPromoCodesList();
     });
 
@@ -2216,7 +2222,8 @@
       if (field === 'active') {
         draftPromoCodes[idx].active = e.target.checked;
       } else if (field === 'discountPercent') {
-        draftPromoCodes[idx].discountPercent = Math.max(1, Math.min(80, Number(e.target.value) || 0));
+        const val = String(e.target.value || '').trim();
+        draftPromoCodes[idx].discountPercent = val === '' ? 0 : Math.max(0, Math.min(80, Number(val) || 0));
       } else if (field === 'code') {
         draftPromoCodes[idx].code = e.target.value.toUpperCase().trim();
       } else {
@@ -2237,7 +2244,7 @@
         .filter((x) => String(x.code || '').trim().length > 0)
         .map((x) => ({
           code: String(x.code).toUpperCase().trim(),
-          discountPercent: Number(x.discountPercent) || 10,
+          discountPercent: (x.discountPercent === '' || x.discountPercent == null) ? 0 : Math.max(0, Math.min(80, Number(x.discountPercent) || 0)),
           active: x.active !== false,
           label: String(x.label || '').trim(),
         }));

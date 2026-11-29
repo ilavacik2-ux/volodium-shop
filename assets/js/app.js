@@ -25,11 +25,38 @@ const SEASON_PRESET_META = {
 };
 
 let DYNAMIC_PROMO_CODES = [
-  { code: 'СТАРТ', discountPercent: 10, active: true, label: 'Скидка 10% на первый заказ' },
-  { code: 'START', discountPercent: 10, active: true, label: 'Скидка 10%' },
+  { code: 'СТАРТ', discountPercent: 10, active: true, label: 'Скидка 10% на первый заказ', firstOrderOnly: true },
+  { code: 'START', discountPercent: 10, active: true, label: 'Скидка 10% (LAT)', firstOrderOnly: true },
+  { code: 'МАМА', discountPercent: 0, active: true, label: 'Дополнительный бокс в подарок' },
+  { code: 'MAMA', discountPercent: 0, active: true, label: 'Дополнительный бокс в подарок' },
   { code: 'VOLODIUM', discountPercent: 15, active: true, label: 'Клубная скидка 15%' },
   { code: 'VOVA', discountPercent: 15, active: true, label: 'Персональная скидка 15%' }
 ];
+
+function hasUserOrderedBefore() {
+  try {
+    return localStorage.getItem('vp_order_completed') === 'true' ||
+           Number(localStorage.getItem('vp_orders_count') || 0) > 0;
+  } catch (e) {
+    return false;
+  }
+}
+
+function markOrderCompleted() {
+  try {
+    localStorage.setItem('vp_order_completed', 'true');
+    const prev = Number(localStorage.getItem('vp_orders_count') || 0);
+    localStorage.setItem('vp_orders_count', String(prev + 1));
+  } catch (e) {}
+}
+
+function isFirstOrderPromo(promo) {
+  if (!promo) return false;
+  if (promo.firstOrderOnly === true) return true;
+  const code = String(promo.code || '').trim().toUpperCase();
+  const label = String(promo.label || '').toLowerCase();
+  return code === 'СТАРТ' || code === 'START' || label.includes('первый заказ');
+}
 
 let ACTIVE_CONTACTS = {
   telegramHandle: 'volodiumparfum',
@@ -460,18 +487,29 @@ function applySiteContent(sc) {
       if (appliedPromo && typeof findActivePromo === 'function') {
         const refreshedPromo = findActivePromo(appliedPromo.code);
         if (refreshedPromo) {
-          appliedPromo.discountPercent = Math.min(90, Math.max(1, Number(refreshedPromo.discountPercent) || 10));
+          const rPct = (refreshedPromo.discountPercent != null && refreshedPromo.discountPercent !== '') ? Number(refreshedPromo.discountPercent) : 0;
+          appliedPromo.discountPercent = Math.min(90, Math.max(0, Number.isNaN(rPct) ? 0 : rPct));
+          appliedPromo.label = String(refreshedPromo.label || '').trim();
+          appliedPromo.firstOrderOnly = isFirstOrderPromo(refreshedPromo);
         }
       }
 
-      const firstActivePromo = DYNAMIC_PROMO_CODES.find(p => p && p.active !== false);
+      const userAlreadyOrdered = hasUserOrderedBefore();
+      const firstActivePromo = DYNAMIC_PROMO_CODES.find(p => p && p.active !== false && (!userAlreadyOrdered || !isFirstOrderPromo(p))) ||
+                               DYNAMIC_PROMO_CODES.find(p => p && p.active !== false);
       const promoInp = document.getElementById('promoCodeInput');
       const promoTip = document.querySelector('.promo-tip');
       if (firstActivePromo) {
         if (promoInp) promoInp.placeholder = `Промокод (${firstActivePromo.code})`;
         if (promoTip) {
           promoTip.style.display = '';
-          promoTip.innerHTML = `✦ Скидка ${Number(firstActivePromo.discountPercent || 10)}% на ваш заказ по промокоду <strong>${escapeHtml(firstActivePromo.code)}</strong>`;
+          const discPct = Number(firstActivePromo.discountPercent) || 0;
+          if (discPct > 0) {
+            promoTip.innerHTML = `✦ Скидка ${discPct}% на ваш заказ по промокоду <strong>${escapeHtml(firstActivePromo.code)}</strong>`;
+          } else {
+            const giftName = firstActivePromo.label || 'дополнительный бокс в подарок';
+            promoTip.innerHTML = `✦ 🎁 <strong>${escapeHtml(giftName)}</strong> к заказу по промокоду <strong>${escapeHtml(firstActivePromo.code)}</strong>`;
+          }
         }
       } else {
         if (promoInp) promoInp.placeholder = 'Введите промокод';
@@ -2710,11 +2748,37 @@ let MIN_ORDER_THRESHOLD = 0;
 
 function findActivePromo(rawCode) {
   const normalized = String(rawCode || '').trim().toUpperCase();
-  if (!normalized || !Array.isArray(DYNAMIC_PROMO_CODES)) return null;
-  return DYNAMIC_PROMO_CODES.find(
+  if (!normalized) return null;
+  let promo = (Array.isArray(DYNAMIC_PROMO_CODES) ? DYNAMIC_PROMO_CODES : []).find(
     (p) => p && p.active !== false && String(p.code || '').trim().toUpperCase() === normalized
   ) || null;
+
+  // Fallback and normalization for MAMA / МАМА gift promo code
+  if (normalized === 'МАМА' || normalized === 'MAMA') {
+    if (!promo) {
+      promo = { code: normalized, discountPercent: 0, active: true, label: 'Дополнительный бокс в подарок' };
+    } else {
+      if (Number(promo.discountPercent) <= 1) {
+        promo.discountPercent = 0;
+      }
+      if (!promo.label) {
+        promo.label = 'Дополнительный бокс в подарок';
+      }
+    }
+  }
+
+  return promo;
 }
+
+window.resetOrderHistory = function() {
+  try {
+    localStorage.removeItem('vp_order_completed');
+    localStorage.removeItem('vp_orders_count');
+    if (typeof showToast === 'function') showToast('История заказов сброшена (промокод СТАРТ снова доступен)');
+  } catch (e) {}
+};
+window.hasUserOrderedBefore = hasUserOrderedBefore;
+window.markOrderCompleted = markOrderCompleted;
 
 function getCheckoutMessengerMeta(messenger) {
   const ct = ACTIVE_CONTACTS || {};
@@ -2836,22 +2900,33 @@ function initCart() {
         `${idx + 1}. ${item.name} (${item.volume}) x ${item.qty} шт. = ${formatPrice(item.price * item.qty)}`
       ).join('\n');
 
-      const promoInfo = appliedPromo ? `Промокод: ${appliedPromo.code} (-${appliedPromo.discountPercent}%)\n` : '';
+      let promoInfo = '';
+      let giftInfo = '';
+      if (appliedPromo) {
+        if (Number(appliedPromo.discountPercent) > 0) {
+          promoInfo = `Промокод: ${appliedPromo.code} (-${appliedPromo.discountPercent}%)\n`;
+        } else {
+          const giftName = appliedPromo.label || 'Дополнительный бокс в подарок';
+          promoInfo = `Промокод: ${appliedPromo.code} (Бонус: ${giftName})\n`;
+          giftInfo = `🎁 ПОДАРОК К ЗАКАЗУ: ${giftName} (по промокоду ${appliedPromo.code})\n-----------------------------\n`;
+        }
+      }
 
       const orderText = `🛍️ НОВЫЙ ЗАКАЗ — VOLODIUM PARFUM
 -----------------------------
 СОСТАВ ЗАКАЗА:
 ${itemsListText}
 -----------------------------
-${promoInfo}ИТОГО К ОПЛАТЕ: ${formatPrice(total)}
+${giftInfo}${promoInfo}ИТОГО К ОПЛАТЕ: ${formatPrice(total)}
 Канал связи: ${selectedOrderMessenger}
 -----------------------------
 Здравствуйте! Хочу оформить этот заказ.`;
 
-      // Clear cart and close drawer
+      // Clear cart, mark order completed and close drawer
       cart = [];
       saveCart();
       updateCartBadge();
+      markOrderCompleted();
       closeCart();
 
       // Trigger messenger transfer
@@ -3110,7 +3185,7 @@ function renderCartDrawer() {
   if (orderExtras) orderExtras.style.display = 'block';
   if (stickyBottom) stickyBottom.style.display = 'block';
 
-  itemsContainer.innerHTML = cart.map(item => {
+  let itemsHtml = cart.map(item => {
     const rawName = (item.name && item.name !== 'undefined' && item.name !== 'null') ? item.name : (item.title || 'Фирменный сет Volodium');
     const rawVol = (item.volume && item.volume !== 'undefined' && item.volume !== 'null') ? item.volume : 'стандарт';
     const volMeta = rawVol === 'bottle' ? 'Полноразмерный флакон' : 
@@ -3143,6 +3218,26 @@ function renderCartDrawer() {
     </div>
   `}).join('');
 
+  if (appliedPromo && (!appliedPromo.discountPercent || Number(appliedPromo.discountPercent) === 0)) {
+    const giftTitle = escapeHtml(appliedPromo.label || 'Рандом-бокс в подарок');
+    const giftCode = escapeHtml(appliedPromo.code);
+    itemsHtml += `
+      <div class="cart-gift-box-card" style="display:flex;align-items:center;gap:12px;background:#fbf8f5;border:1.5px dashed var(--bordo-primary);border-radius:14px;padding:12px 14px;margin-top:10px;">
+        <div style="font-size:1.8rem;line-height:1;">🎁</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:0.92rem;font-weight:700;color:#1f2024;margin-bottom:2px;">${giftTitle}</div>
+          <div style="font-size:0.78rem;color:#737373;line-height:1.35;">Бонус к заказу по промокоду <strong>${giftCode}</strong></div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:0.92rem;font-weight:700;color:#1b7340;">В подарок</div>
+          <div style="font-size:0.75rem;color:#888;">0 ₽</div>
+        </div>
+      </div>
+    `;
+  }
+
+  itemsContainer.innerHTML = itemsHtml;
+
   const subtotal = getCartSubtotal();
   const total = getCartTotal();
   const discountAmount = subtotal - total;
@@ -3151,9 +3246,18 @@ function renderCartDrawer() {
   if (totalEl) totalEl.textContent = formatPrice(total);
 
   if (discountRow && discountValEl) {
-    if (appliedPromo && discountAmount > 0) {
+    if (appliedPromo) {
       discountRow.style.display = 'flex';
-      discountValEl.textContent = `-${formatPrice(discountAmount)} (${appliedPromo.discountPercent}%)`;
+      const labelSpan = discountRow.querySelector('span:first-child');
+      if (appliedPromo.discountPercent > 0 && discountAmount > 0) {
+        if (labelSpan) labelSpan.textContent = 'Скидка по промокоду:';
+        discountValEl.textContent = `-${formatPrice(discountAmount)} (${appliedPromo.discountPercent}%)`;
+        discountValEl.style.color = 'var(--bordo-primary)';
+      } else {
+        if (labelSpan) labelSpan.textContent = 'Подарок к заказу:';
+        const giftTitle = appliedPromo.label || 'Рандом-бокс в подарок';
+        discountValEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:4px;color:#1b7340;font-weight:600;">🎁 ${escapeHtml(giftTitle)} (0 ₽)</span>`;
+      }
     } else {
       discountRow.style.display = 'none';
     }
@@ -3201,7 +3305,7 @@ function getCartSubtotal() {
 
 function getCartTotal() {
   const sub = getCartSubtotal();
-  if (appliedPromo && appliedPromo.discountPercent) {
+  if (appliedPromo && Number(appliedPromo.discountPercent) > 0) {
     return Math.round(sub * (1 - appliedPromo.discountPercent / 100));
   }
   return sub;
@@ -3214,10 +3318,26 @@ function applyPromoCode() {
   const found = findActivePromo(code);
 
   if (found) {
-    const pct = Math.min(90, Math.max(1, Number(found.discountPercent) || 10));
-    appliedPromo = { code: String(found.code).trim().toUpperCase(), discountPercent: pct };
+    if (isFirstOrderPromo(found) && hasUserOrderedBefore()) {
+      showToast(`Промокод «${found.code}» действует только на первый заказ`);
+      return;
+    }
+
+    const rawPct = (found.discountPercent != null && found.discountPercent !== '') ? Number(found.discountPercent) : 0;
+    const pct = Math.min(90, Math.max(0, Number.isNaN(rawPct) ? 0 : rawPct));
+    appliedPromo = {
+      code: String(found.code).trim().toUpperCase(),
+      discountPercent: pct,
+      label: String(found.label || '').trim(),
+      firstOrderOnly: isFirstOrderPromo(found)
+    };
     renderCartDrawer();
-    showToast(`Промокод применен: скидка ${pct}% на ваш заказ`);
+    if (pct > 0) {
+      showToast(`Промокод применен: скидка ${pct}% на ваш заказ`);
+    } else {
+      const giftName = appliedPromo.label || 'дополнительный бокс в подарок';
+      showToast(`🎁 Промокод «${appliedPromo.code}» применен: ${giftName}!`);
+    }
   } else {
     showToast('Неверный промокод или срок его действия истек');
   }
@@ -3234,12 +3354,29 @@ window.copyPromoCode = function(code) {
     input.value = targetCode;
   }
   const found = findActivePromo(targetCode);
-  const pct = found ? Math.min(90, Math.max(1, Number(found.discountPercent) || 10)) : (Number(firstActive?.discountPercent) || 10);
-  appliedPromo = { code: targetCode, discountPercent: pct };
+  if (found && isFirstOrderPromo(found) && hasUserOrderedBefore()) {
+    openCart();
+    renderCartDrawer();
+    showToast(`Промокод «${targetCode}» действует только на первый заказ`);
+    return;
+  }
+  const rawPct = found ? ((found.discountPercent != null && found.discountPercent !== '') ? Number(found.discountPercent) : 0) : (Number(firstActive?.discountPercent) || 0);
+  const pct = Math.min(90, Math.max(0, Number.isNaN(rawPct) ? 0 : rawPct));
+  appliedPromo = {
+    code: targetCode,
+    discountPercent: pct,
+    label: String((found && found.label) || (firstActive && firstActive.label) || '').trim(),
+    firstOrderOnly: isFirstOrderPromo(found || firstActive)
+  };
   openCart();
   renderCartDrawer();
   playChime(660);
-  showToast(`Промокод «${targetCode}» активирован! Скидка ${pct}% применена.`);
+  if (pct > 0) {
+    showToast(`Промокод «${targetCode}» активирован! Скидка ${pct}% применена.`);
+  } else {
+    const giftName = appliedPromo.label || 'дополнительный бокс в подарок';
+    showToast(`🎁 Промокод «${targetCode}» активирован! ${giftName} добавлен к заказу.`);
+  }
 };
 
 /* ==========================================================================
@@ -3327,6 +3464,18 @@ function initCheckoutForm() {
       `${idx + 1}. ${item.name} (${item.volume}) x ${item.qty} шт. = ${formatPrice(item.price * item.qty)}`
     ).join('\n');
 
+    let promoInfo = '';
+    let giftInfo = '';
+    if (appliedPromo) {
+      if (Number(appliedPromo.discountPercent) > 0) {
+        promoInfo = `Промокод: ${appliedPromo.code} (-${appliedPromo.discountPercent}%)\n`;
+      } else {
+        const giftName = appliedPromo.label || 'Дополнительный бокс в подарок';
+        promoInfo = `Промокод: ${appliedPromo.code} (Бонус: ${giftName})\n`;
+        giftInfo = `🎁 ПОДАРОК К ЗАКАЗУ: ${giftName} (по промокоду ${appliedPromo.code})\n`;
+      }
+    }
+
     const orderText = `🛍️ НОВЫЙ ЗАКАЗ — VOLODIUM PARFUM
 -----------------------------
 Клиент: ${name}
@@ -3335,18 +3484,18 @@ function initCheckoutForm() {
 Доставка: ${delivery}
 Адрес / ПВЗ: ${address || 'Уточнить при подтверждении'}
 ${comment ? `Пожелания: ${comment}\n` : ''}
-${appliedPromo ? `Промокод: ${appliedPromo.code} (-${appliedPromo.discountPercent}%)\n` : ''}
-ИТОГО К ОПЛАТЕ: ${formatPrice(total)}
+${giftInfo}${promoInfo}ИТОГО К ОПЛАТЕ: ${formatPrice(total)}
 
 СОСТАВ ЗАКАЗА:
 ${itemsListText}
 -----------------------------
 После отправки менеджер свяжется для отправки реквизитов и трек-номера СДЭК.`;
 
-    // Clear cart and show congratulations
+    // Clear cart, mark order completed and show congratulations
     cart = [];
     saveCart();
     updateCartBadge();
+    markOrderCompleted();
     closeCheckoutModal();
     closeCart();
 

@@ -199,6 +199,8 @@ DEFAULT_SITE_CONTENT: Dict[str, Any] = {
         "promoCodes": [
             {"code": "СТАРТ", "discountPercent": 10, "active": True, "label": "Скидка 10% на первый заказ"},
             {"code": "START", "discountPercent": 10, "active": True, "label": "Скидка 10% (LAT)"},
+            {"code": "МАМА", "discountPercent": 0, "active": True, "label": "Дополнительный бокс в подарок"},
+            {"code": "MAMA", "discountPercent": 0, "active": True, "label": "Дополнительный бокс в подарок"},
             {"code": "VOLODIUM", "discountPercent": 15, "active": True, "label": "Клубная скидка 15%"},
             {"code": "VOVA", "discountPercent": 15, "active": True, "label": "Персональная скидка 15%"},
         ],

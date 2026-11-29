@@ -12774,6 +12774,18 @@ var VOLODIUM_SITE_CONTENT = {
         "label": "Скидка 10% (LAT)"
       },
       {
+        "code": "МАМА",
+        "discountPercent": 0,
+        "active": true,
+        "label": "Дополнительный бокс в подарок"
+      },
+      {
+        "code": "MAMA",
+        "discountPercent": 0,
+        "active": true,
+        "label": "Дополнительный бокс в подарок"
+      },
+      {
         "code": "VOLODIUM",
         "discountPercent": 15,
         "active": true,

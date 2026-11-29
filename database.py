@@ -450,6 +450,72 @@ def init_db():
         )
         """)
 
+        # 9. Customers (Clients & CRM)
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS customers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT UNIQUE NOT NULL COLLATE NOCASE,
+            name TEXT DEFAULT '',
+            phone TEXT DEFAULT '',
+            discount_used INTEGER DEFAULT 0,
+            created_at REAL NOT NULL,
+            last_login_at REAL DEFAULT 0
+        )
+        """)
+
+        # 10. Customer Auth OTP Codes
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS customer_auth_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL COLLATE NOCASE,
+            code_hash TEXT NOT NULL,
+            attempts INTEGER DEFAULT 0,
+            expires_at REAL NOT NULL,
+            created_at REAL NOT NULL
+        )
+        """)
+
+        # 11. Customer Sessions
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS customer_sessions (
+            token_hash TEXT PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+            ip TEXT DEFAULT '',
+            user_agent TEXT DEFAULT '',
+            expires_at REAL NOT NULL,
+            created_at REAL NOT NULL
+        )
+        """)
+
+        # 12. Orders
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_number TEXT UNIQUE NOT NULL,
+            customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+            customer_email TEXT NOT NULL COLLATE NOCASE,
+            customer_name TEXT NOT NULL,
+            customer_phone TEXT NOT NULL,
+            messenger TEXT DEFAULT 'Telegram',
+            delivery_type TEXT DEFAULT '',
+            delivery_address TEXT DEFAULT '',
+            comment TEXT DEFAULT '',
+            items_json TEXT NOT NULL,
+            items_count INTEGER DEFAULT 1,
+            subtotal INTEGER NOT NULL,
+            discount_amount INTEGER DEFAULT 0,
+            promo_code TEXT DEFAULT '',
+            total_price INTEGER NOT NULL,
+            status TEXT DEFAULT 'new',
+            created_at REAL NOT NULL
+        )
+        """)
+
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(customer_email);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_customer_sessions_token ON customer_sessions(token_hash);")
+
         conn.commit()
 
         # Seed Catalog if empty
@@ -1605,3 +1671,431 @@ def generate_perfumes_js_bundle() -> str:
         + f"var SECRET_BOXES_DATA = {json.dumps(secrets_list, ensure_ascii=False, indent=2)};\n\n"
         + f"var VOLODIUM_SITE_CONTENT = {json.dumps(site_content, ensure_ascii=False, indent=2)};\n"
     )
+
+
+# ==============================================================================
+# CUSTOMER AUTH, CRM, ORDERS & MAINTENANCE MODE
+# ==============================================================================
+
+def normalize_email(email: str) -> str:
+    return str(email or "").strip().lower()
+
+
+def get_or_create_customer(email: str, name: str = "", phone: str = "") -> Dict[str, Any]:
+    norm_email = normalize_email(email)
+    if not norm_email:
+        raise ValueError("Email cannot be empty")
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM customers WHERE email = ? COLLATE NOCASE", (norm_email,))
+        row = cur.fetchone()
+        now = time.time()
+        if row:
+            updates = []
+            params = []
+            if name and not row["name"]:
+                updates.append("name = ?")
+                params.append(name.strip())
+            if phone and not row["phone"]:
+                updates.append("phone = ?")
+                params.append(phone.strip())
+            if updates:
+                params.append(row["id"])
+                cur.execute(f"UPDATE customers SET {', '.join(updates)} WHERE id = ?", params)
+                conn.commit()
+                cur.execute("SELECT * FROM customers WHERE id = ?", (row["id"],))
+                row = cur.fetchone()
+            return dict(row)
+        else:
+            cur.execute(
+                "INSERT INTO customers (email, name, phone, discount_used, created_at, last_login_at) VALUES (?, ?, ?, 0, ?, ?)",
+                (norm_email, name.strip(), phone.strip(), now, now),
+            )
+            conn.commit()
+            cust_id = cur.lastrowid
+            cur.execute("SELECT * FROM customers WHERE id = ?", (cust_id,))
+            return dict(cur.fetchone())
+
+
+def get_customer_by_email(email: str) -> Optional[Dict[str, Any]]:
+    norm_email = normalize_email(email)
+    if not norm_email:
+        return None
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM customers WHERE email = ? COLLATE NOCASE", (norm_email,))
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def get_customer_by_id(customer_id: int) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM customers WHERE id = ?", (customer_id,))
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def toggle_customer_discount(customer_id: int, discount_used: Optional[int] = None) -> bool:
+    with get_db() as conn:
+        cur = conn.cursor()
+        if discount_used is None:
+            cur.execute("UPDATE customers SET discount_used = CASE WHEN discount_used = 1 THEN 0 ELSE 1 END WHERE id = ?", (customer_id,))
+        else:
+            cur.execute("UPDATE customers SET discount_used = ? WHERE id = ?", (1 if discount_used else 0, customer_id))
+        conn.commit()
+        return cur.rowcount > 0
+
+
+def create_auth_code(email: str, raw_code: str) -> bool:
+    norm_email = normalize_email(email)
+    if not norm_email or not raw_code:
+        return False
+    # Salt and hash code
+    code_hash = hashlib.sha256(f"{norm_email}:{raw_code}:VP_SALT".encode("utf-8")).hexdigest()
+    now = time.time()
+    expires_at = now + 600.0  # 10 minutes
+    with get_db() as conn:
+        cur = conn.cursor()
+        # Invalidate previous unexpired codes for this email
+        cur.execute("DELETE FROM customer_auth_codes WHERE email = ? COLLATE NOCASE", (norm_email,))
+        cur.execute(
+            "INSERT INTO customer_auth_codes (email, code_hash, attempts, expires_at, created_at) VALUES (?, ?, 0, ?, ?)",
+            (norm_email, code_hash, expires_at, now),
+        )
+        conn.commit()
+        return True
+
+
+def verify_auth_code(email: str, raw_code: str) -> Tuple[bool, str]:
+    norm_email = normalize_email(email)
+    if not norm_email or not raw_code:
+        return False, "Неверные данные"
+    now = time.time()
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM customer_auth_codes WHERE email = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1", (norm_email,))
+        row = cur.fetchone()
+        if not row:
+            return False, "Код не найден или истек. Запросите новый код"
+        if row["expires_at"] < now:
+            cur.execute("DELETE FROM customer_auth_codes WHERE id = ?", (row["id"],))
+            conn.commit()
+            return False, "Срок действия кода истек. Запросите новый"
+        if row["attempts"] >= 5:
+            cur.execute("DELETE FROM customer_auth_codes WHERE id = ?", (row["id"],))
+            conn.commit()
+            return False, "Превышено количество попыток ввода. Запросите новый код"
+
+        expected_hash = row["code_hash"]
+        actual_hash = hashlib.sha256(f"{norm_email}:{raw_code}:VP_SALT".encode("utf-8")).hexdigest()
+        if not hmac.compare_digest(expected_hash, actual_hash):
+            cur.execute("UPDATE customer_auth_codes SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
+            conn.commit()
+            remaining = 5 - (row["attempts"] + 1)
+            return False, f"Неверный код. Осталось попыток: {remaining}"
+
+        # Verified! Delete code so it cannot be reused
+        cur.execute("DELETE FROM customer_auth_codes WHERE id = ?", (row["id"],))
+        conn.commit()
+        return True, "Код успешно подтвержден"
+
+
+def create_customer_session(customer_id: int, ip: str = "", user_agent: str = "") -> str:
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hash_token(raw_token)
+    now = time.time()
+    expires_at = now + (30 * 86400.0)  # 30 days
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO customer_sessions (token_hash, customer_id, ip, user_agent, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (token_hash, customer_id, ip, user_agent[:250], expires_at, now),
+        )
+        cur.execute("UPDATE customers SET last_login_at = ? WHERE id = ?", (now, customer_id))
+        conn.commit()
+        return raw_token
+
+
+def get_customer_by_session(raw_token: str) -> Optional[Dict[str, Any]]:
+    if not raw_token:
+        return None
+    token_hash = hash_token(raw_token)
+    now = time.time()
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM customer_sessions WHERE token_hash = ?", (token_hash,))
+        sess = cur.fetchone()
+        if not sess:
+            return None
+        if sess["expires_at"] < now:
+            cur.execute("DELETE FROM customer_sessions WHERE token_hash = ?", (token_hash,))
+            conn.commit()
+            return None
+        cur.execute("SELECT * FROM customers WHERE id = ?", (sess["customer_id"],))
+        cust = cur.fetchone()
+        return dict(cust) if cust else None
+
+
+def revoke_customer_session(raw_token: str) -> bool:
+    if not raw_token:
+        return False
+    token_hash = hash_token(raw_token)
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM customer_sessions WHERE token_hash = ?", (token_hash,))
+        conn.commit()
+        return cur.rowcount > 0
+
+
+def create_order(order_data: Dict[str, Any]) -> Dict[str, Any]:
+    now = time.time()
+    # Generate unique readable order number: VP-YYMM-RAND
+    date_prefix = time.strftime("%y%m")
+    random_suffix = secrets.token_hex(2).upper()
+    order_number = order_data.get("order_number") or f"VP-{date_prefix}-{random_suffix}"
+
+    customer_email = normalize_email(order_data.get("customer_email") or "")
+    if not customer_email:
+        raise ValueError("Customer email is required")
+
+    items = order_data.get("items") or []
+    items_json = json.dumps(items, ensure_ascii=False) if isinstance(items, list) else str(order_data.get("items_json") or "[]")
+    items_count = sum(item.get("qty", 1) for item in items) if isinstance(items, list) and items else int(order_data.get("items_count") or 1)
+
+    subtotal = int(order_data.get("subtotal") or 0)
+    discount_amount = int(order_data.get("discount_amount") or 0)
+    total_price = int(order_data.get("total_price") or (subtotal - discount_amount))
+    promo_code = str(order_data.get("promo_code") or "").strip().upper()
+
+    customer_id = order_data.get("customer_id")
+    with get_db() as conn:
+        cur = conn.cursor()
+        if not customer_id:
+            cur.execute("SELECT id FROM customers WHERE email = ? COLLATE NOCASE", (customer_email,))
+            c_row = cur.fetchone()
+            if c_row:
+                customer_id = c_row["id"]
+            else:
+                cur.execute(
+                    "INSERT INTO customers (email, name, phone, discount_used, created_at, last_login_at) VALUES (?, ?, ?, 0, ?, ?)",
+                    (customer_email, order_data.get("customer_name", ""), order_data.get("customer_phone", ""), now, now),
+                )
+                customer_id = cur.lastrowid
+
+        cur.execute(
+            """
+            INSERT INTO orders (
+                order_number, customer_id, customer_email, customer_name, customer_phone,
+                messenger, delivery_type, delivery_address, comment,
+                items_json, items_count, subtotal, discount_amount, promo_code, total_price,
+                status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                order_number,
+                customer_id,
+                customer_email,
+                order_data.get("customer_name", "").strip(),
+                order_data.get("customer_phone", "").strip(),
+                order_data.get("messenger", "Telegram").strip(),
+                order_data.get("delivery_type", "").strip(),
+                order_data.get("delivery_address", "").strip(),
+                order_data.get("comment", "").strip(),
+                items_json,
+                items_count,
+                subtotal,
+                discount_amount,
+                promo_code,
+                total_price,
+                order_data.get("status", "new"),
+                now,
+            ),
+        )
+        order_id = cur.lastrowid
+
+        # If discount was applied or welcome promo used, mark customer discount_used = 1
+        if discount_amount > 0 or promo_code in ("СТАРТ", "START"):
+            cur.execute("UPDATE customers SET discount_used = 1 WHERE id = ?", (customer_id,))
+
+        conn.commit()
+        cur.execute("SELECT * FROM orders WHERE id = ?", (order_id,))
+        res = dict(cur.fetchone())
+        try:
+            res["items"] = json.loads(res["items_json"])
+        except Exception:
+            res["items"] = []
+        return res
+
+
+def get_customer_orders(customer_id: int) -> List[Dict[str, Any]]:
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC", (customer_id,))
+        rows = [dict(r) for r in cur.fetchall()]
+        for r in rows:
+            try:
+                r["items"] = json.loads(r["items_json"])
+            except Exception:
+                r["items"] = []
+        return rows
+
+
+def get_all_customers_with_stats(search: str = "", limit: int = 50, offset: int = 0) -> Dict[str, Any]:
+    with get_db() as conn:
+        cur = conn.cursor()
+        where_sql = ""
+        params: List[Any] = []
+        if search and search.strip():
+            s = f"%{search.strip()}%"
+            where_sql = "WHERE (c.email LIKE ? OR c.name LIKE ? OR c.phone LIKE ?)"
+            params.extend([s, s, s])
+
+        count_sql = f"SELECT COUNT(*) FROM customers c {where_sql}"
+        cur.execute(count_sql, params)
+        total = cur.fetchone()[0]
+
+        query = f"""
+            SELECT c.*,
+                   COUNT(o.id) as orders_count,
+                   COALESCE(SUM(o.total_price), 0) as total_spent,
+                   MAX(o.created_at) as last_order_at
+            FROM customers c
+            LEFT JOIN orders o ON c.id = o.customer_id
+            {where_sql}
+            GROUP BY c.id
+            ORDER BY c.id DESC
+            LIMIT ? OFFSET ?
+        """
+        cur.execute(query, params + [limit, offset])
+        customers = [dict(r) for r in cur.fetchall()]
+
+        # Global aggregate stats for CRM summary cards
+        cur.execute("""
+            SELECT COUNT(DISTINCT c.id) as total_customers,
+                   COUNT(DISTINCT CASE WHEN o.id IS NOT NULL THEN c.id END) as buyers_count,
+                   COUNT(o.id) as total_orders,
+                   COALESCE(SUM(o.total_price), 0) as total_revenue,
+                   SUM(CASE WHEN c.discount_used = 1 THEN 1 ELSE 0 END) as discount_claimed_count
+            FROM customers c
+            LEFT JOIN orders o ON c.id = o.customer_id
+        """)
+        agg = dict(cur.fetchone() or {})
+
+        return {
+            "total": total,
+            "customers": customers,
+            "aggregates": agg,
+        }
+
+
+def get_customer_detail(customer_id: int) -> Optional[Dict[str, Any]]:
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT c.*,
+                   COUNT(o.id) as orders_count,
+                   COALESCE(SUM(o.total_price), 0) as total_spent
+            FROM customers c
+            LEFT JOIN orders o ON c.id = o.customer_id
+            WHERE c.id = ?
+            GROUP BY c.id
+        """, (customer_id,))
+        row = cur.fetchone()
+        if not row:
+            return None
+        res = dict(row)
+        res["orders"] = get_customer_orders(customer_id)
+        return res
+
+
+def update_order_status(order_id: int, status: str) -> bool:
+    allowed_statuses = {"new", "confirmed", "shipped", "completed", "cancelled"}
+    if status not in allowed_statuses:
+        return False
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("UPDATE orders SET status = ? WHERE id = ?", (status, order_id))
+        conn.commit()
+        return cur.rowcount > 0
+
+
+def import_tilda_customers(rows: List[Dict[str, Any]]) -> Dict[str, int]:
+    imported = 0
+    skipped = 0
+    now = time.time()
+    with get_db() as conn:
+        cur = conn.cursor()
+        for r in rows:
+            # Map various header casings from Tilda CRM
+            email = None
+            name = ""
+            phone = ""
+            for k, v in r.items():
+                if not v:
+                    continue
+                k_clean = str(k).strip().lower()
+                val_clean = str(v).strip()
+                if k_clean in ("email", "e-mail", "почта", "электронная почта"):
+                    email = val_clean
+                elif k_clean in ("name", "имя", "фио", "клиент", "full_name"):
+                    name = val_clean
+                elif k_clean in ("phone", "телефон", "тел", "номер"):
+                    phone = val_clean
+
+            if not email or "@" not in email:
+                skipped += 1
+                continue
+
+            norm_email = normalize_email(email)
+            cur.execute("SELECT id FROM customers WHERE email = ? COLLATE NOCASE", (norm_email,))
+            existing = cur.fetchone()
+            if existing:
+                # Update name/phone if missing
+                cur.execute(
+                    "UPDATE customers SET name = CASE WHEN name = '' THEN ? ELSE name END, phone = CASE WHEN phone = '' THEN ? ELSE phone END WHERE id = ?",
+                    (name, phone, existing["id"]),
+                )
+                skipped += 1
+            else:
+                # Past Tilda customers default to discount_used = 1
+                cur.execute(
+                    "INSERT INTO customers (email, name, phone, discount_used, created_at, last_login_at) VALUES (?, ?, ?, 1, ?, 0)",
+                    (norm_email, name, phone, now),
+                )
+                imported += 1
+        conn.commit()
+    return {"imported": imported, "skipped": skipped}
+
+
+def get_maintenance_status() -> Dict[str, Any]:
+    with get_db() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT value FROM site_settings WHERE key = 'maintenance_mode'")
+        mode_row = cur.fetchone()
+        enabled = mode_row["value"].lower() == "true" if mode_row else False
+
+        cur.execute("SELECT value FROM site_settings WHERE key = 'maintenance_message'")
+        msg_row = cur.fetchone()
+        message = msg_row["value"] if msg_row else "На сайте ведутся технические работы. Скоро вернемся!"
+
+        return {"enabled": enabled, "message": message}
+
+
+def set_maintenance_status(enabled: bool, message: str = "") -> bool:
+    with get_db() as conn:
+        cur = conn.cursor()
+        now = time.time()
+        val = "true" if enabled else "false"
+        cur.execute(
+            "INSERT INTO site_settings (key, value, updated_at) VALUES ('maintenance_mode', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            (val, now),
+        )
+        if message:
+            cur.execute(
+                "INSERT INTO site_settings (key, value, updated_at) VALUES ('maintenance_message', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+                (message.strip(), now),
+            )
+        conn.commit()
+        return True
+

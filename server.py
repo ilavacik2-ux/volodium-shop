@@ -278,7 +278,9 @@ def send_otp_email(email: str, code: str) -> bool:
                 s.send_message(msg)
         else:
             with smtplib.SMTP(smtp_host, smtp_port, timeout=10.0) as s:
+                s.ehlo()
                 s.starttls()
+                s.ehlo()
                 s.login(smtp_user, smtp_pass)
                 s.send_message(msg)
         return True

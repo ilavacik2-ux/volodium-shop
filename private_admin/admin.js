@@ -2221,7 +2221,12 @@
     if ($('scHeroDesc')) $('scHeroDesc').value = hero.description || '';
     if ($('scCtaCatalog')) $('scCtaCatalog').value = hero.ctaCatalogText || 'Каталог ароматов';
     if ($('scCtaQuiz')) $('scCtaQuiz').value = hero.ctaQuizText || 'Подобрать аромат';
-    if ($('scHeroBoxImg')) $('scHeroBoxImg').value = hero.boxImage || hero.portraitImage || 'assets/images/volodium_box_stones.jpg';
+    if ($('scHeroPromoImg')) $('scHeroPromoImg').value = hero.promoImage || 'assets/images/hero_newyear_5plus1.jpg';
+    if ($('scHeroGiftImg')) $('scHeroGiftImg').value = hero.giftImage || 'assets/images/hero_gifts.jpg';
+    if ($('scHeroBoxImg')) $('scHeroBoxImg').value = hero.boxImage || hero.portraitImage || 'assets/images/hero_box_stones_full.jpg';
+    if ($('scHeroPromoEnabled')) $('scHeroPromoEnabled').checked = hero.promoEnabled !== false;
+    if ($('scHeroGiftEnabled')) $('scHeroGiftEnabled').checked = hero.giftEnabled !== false;
+    if ($('scHeroBoxEnabled')) $('scHeroBoxEnabled').checked = hero.boxEnabled !== false;
 
     const stats = Array.isArray(hero.stats) ? hero.stats : [];
     [0, 1, 2, 3].forEach((idx) => {
@@ -2428,6 +2433,10 @@
 
     $('vpStorefrontForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!$('scHeroPromoEnabled').checked && !$('scHeroGiftEnabled').checked && !$('scHeroBoxEnabled').checked) {
+        showToast('Оставьте включённым хотя бы одно фото на главной', 'err');
+        return;
+      }
       const nextContent = {
         ...state.siteContent,
         brand: {
@@ -2449,7 +2458,12 @@
           description: $('scHeroDesc') ? $('scHeroDesc').value.trim() : '',
           ctaCatalogText: $('scCtaCatalog') ? $('scCtaCatalog').value.trim() : 'Каталог ароматов',
           ctaQuizText: $('scCtaQuiz') ? $('scCtaQuiz').value.trim() : 'Подобрать аромат',
-          boxImage: $('scHeroBoxImg') ? $('scHeroBoxImg').value.trim() : 'assets/images/volodium_box_stones.jpg',
+          promoImage: $('scHeroPromoImg') ? $('scHeroPromoImg').value.trim() : 'assets/images/hero_newyear_5plus1.jpg',
+          promoEnabled: $('scHeroPromoEnabled') ? $('scHeroPromoEnabled').checked : true,
+          boxImage: $('scHeroBoxImg') ? $('scHeroBoxImg').value.trim() : 'assets/images/hero_box_stones_full.jpg',
+          boxEnabled: $('scHeroBoxEnabled') ? $('scHeroBoxEnabled').checked : true,
+          giftImage: $('scHeroGiftImg') ? $('scHeroGiftImg').value.trim() : 'assets/images/hero_gifts.jpg',
+          giftEnabled: $('scHeroGiftEnabled') ? $('scHeroGiftEnabled').checked : true,
           stats: [0, 1, 2, 3].map((idx) => ({
             value: $(`scStatVal${idx}`) ? $(`scStatVal${idx}`).value.trim() : '',
             label: $(`scStatLbl${idx}`) ? $(`scStatLbl${idx}`).value.trim() : '',

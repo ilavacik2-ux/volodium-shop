@@ -316,6 +316,18 @@ function applySiteContent(sc) {
       if (ctaQuiz && h.ctaQuizText) ctaQuiz.textContent = h.ctaQuizText;
 
       const boxImg = document.querySelector('#hero .hero-stones-image, #hero .hero-box-image');
+      const carouselSlides = [
+        { id: 'promo', image: h.promoImage, enabled: h.promoEnabled },
+        { id: 'gift', image: h.giftImage, enabled: h.giftEnabled },
+        { id: 'box', image: h.boxImage || h.portraitImage, enabled: h.boxEnabled },
+      ];
+      for (const item of carouselSlides) {
+        const slide = document.querySelector(`#hero .hero-slide[data-slide-id="${item.id}"]`);
+        const dot = document.querySelector(`#hero .hero-banner-dots [data-slide-id="${item.id}"]`);
+        if (slide && item.image) slide.src = resolveSafeMediaUrl(item.image, slide.src);
+        if (slide) slide.hidden = item.enabled === false;
+        if (dot) dot.hidden = item.enabled === false;
+      }
       if (boxImg && (h.boxImage || h.portraitImage)) {
         boxImg.src = resolveSafeMediaUrl(h.boxImage || h.portraitImage, 'assets/images/volodium_box_stones.jpg');
       }
@@ -686,6 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } else {
     syncSecretBoxesDom();
   }
+  initHeroBanners();
   initCatalog();
   initCart();
   initCustomerCabinet();
@@ -939,6 +952,111 @@ function initHeroLookbook() {
   if (backdropImg) {
     backdropImg.style.backgroundImage = `url('${HERO_BACKDROP_IMAGE}')`;
   }
+}
+
+function initHeroBanners() {
+  const hero = document.querySelector('#hero');
+  const visual = hero?.querySelector('.hero-brand-visual');
+  const frame = visual?.querySelector('.hero-visual-frame');
+  const slides = [...(frame?.querySelectorAll('.hero-slide:not([hidden])') || [])];
+  const dots = [...(visual?.querySelectorAll('.hero-banner-dots button:not([hidden])') || [])];
+  if (!hero || !frame || dots.length !== slides.length) return;
+  if (slides.length === 0) return;
+  if (slides.length === 1) {
+    frame.dataset.slide = '0';
+    slides[0].style.transform = 'translate3d(0, 0, 0)';
+    slides[0].setAttribute('aria-hidden', 'false');
+    const pagination = visual.querySelector('.hero-banner-dots');
+    if (pagination) pagination.hidden = true;
+    return;
+  }
+  const pagination = visual.querySelector('.hero-banner-dots');
+  if (pagination) pagination.hidden = false;
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let current = 0;
+  let timer;
+  let transitionTimer;
+  let manual = false;
+  let animating = false;
+  let pointerStart = null;
+  let wheelDistance = 0;
+  let wheelLocked = false;
+  let wheelReset;
+
+  function syncSlideState() {
+    frame.dataset.slide = String(current);
+    slides.forEach((slide, i) => {
+      slide.style.transform = `translate3d(${(i - current) * 100}%, 0, 0)`;
+      slide.setAttribute('aria-hidden', String(i !== current));
+    });
+    dots.forEach((dot, i) => dot.setAttribute('aria-pressed', String(i === current)));
+  }
+
+  function show(index) {
+    const next = (index + slides.length) % slides.length;
+    if (next === current || animating) return;
+    current = next;
+    syncSlideState();
+    if (!reducedMotion.matches) {
+      animating = true;
+      clearTimeout(transitionTimer);
+      transitionTimer = setTimeout(() => { animating = false; }, 460);
+    }
+  }
+
+  function schedule() {
+    clearInterval(timer);
+    if (!manual && !document.hidden && !reducedMotion.matches) {
+      timer = setInterval(() => show(current + 1), 6500);
+    }
+  }
+
+  dots.forEach((dot, index) => dot.addEventListener('click', () => {
+    manual = true;
+    show(index);
+    schedule();
+  }));
+
+  frame.addEventListener('pointerdown', event => {
+    if (animating || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    frame.setPointerCapture(event.pointerId);
+  });
+
+  frame.addEventListener('pointerup', event => {
+    if (!pointerStart || pointerStart.id !== event.pointerId) return;
+    const deltaX = event.clientX - pointerStart.x;
+    const deltaY = event.clientY - pointerStart.y;
+    pointerStart = null;
+    if (Math.abs(deltaX) < 52 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+    manual = true;
+    show(current + (deltaX < 0 ? 1 : -1));
+    schedule();
+  });
+
+  frame.addEventListener('pointercancel', () => { pointerStart = null; });
+  frame.addEventListener('wheel', event => {
+    if (Math.abs(event.deltaX) < Math.abs(event.deltaY) || Math.abs(event.deltaX) < 2) return;
+    event.preventDefault();
+    clearTimeout(wheelReset);
+    wheelReset = setTimeout(() => {
+      wheelLocked = false;
+      wheelDistance = 0;
+    }, 550);
+    if (animating || wheelLocked) return;
+    wheelDistance += event.deltaX;
+    if (Math.abs(wheelDistance) < 36) return;
+    wheelLocked = true;
+    manual = true;
+    show(current + (wheelDistance > 0 ? 1 : -1));
+    schedule();
+  }, { passive: false });
+
+  document.addEventListener('visibilitychange', schedule);
+  reducedMotion.addEventListener('change', schedule);
+  syncSlideState();
+  schedule();
 }
 
 // Safe fallback no-op handlers

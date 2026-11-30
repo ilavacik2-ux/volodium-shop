@@ -47,7 +47,7 @@
 
   <script>try{var p=new URLSearchParams(window.location.search);if(!p.has('intro')&&!p.has('replay')&&(sessionStorage.getItem('vp_intro_seen')==='1'||(window.location.hash&&window.location.hash!=='#intro'))){document.documentElement.classList.remove('intro-active');}}catch(e){}</script>
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="assets/css/style.css?v=20261130_v1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261201_hero3">
   <link rel="canonical" href="https://volodiumparfum.ru/">
 </head>
 <body class="intro-active">
@@ -261,9 +261,16 @@
       </div>
 
       <!-- Visual Column: Panoramic Box on Desktop, Crisp Luxury Editorial Photo on Mobile -->
-      <div class="hero-brand-visual" aria-hidden="true">
+      <div class="hero-brand-visual" role="group" aria-label="Баннеры Volodium Parfum">
         <div class="hero-visual-frame">
-          <img src="assets/images/hero_box_stones_full.jpg" alt="Фирменный бокс Volodium Parfum на камнях" class="hero-visual-img" fetchpriority="high">
+          <img src="assets/images/hero_newyear_5plus1.jpg" alt="Новогодняя акция: 5+1 — секретный аромат в подарок" class="hero-visual-img hero-slide hero-promo-img" data-slide-id="promo" fetchpriority="high">
+          <img src="assets/images/hero_gifts.jpg" class="hero-gift-img hero-slide" data-slide-id="gift" width="1280" height="717" alt="К каждому заказу добавляем минимум два подарка">
+          <img src="assets/images/hero_box_stones_full.jpg" class="hero-box-img hero-slide" data-slide-id="box" width="1280" height="640" alt="Фирменный бокс Volodium Parfum на камнях">
+        </div>
+        <div class="hero-banner-dots">
+          <button type="button" data-slide-id="promo" aria-label="Новогодняя акция 5+1" aria-pressed="true"></button>
+          <button type="button" data-slide-id="gift" aria-label="Подарок к каждому заказу" aria-pressed="false"></button>
+          <button type="button" data-slide-id="box" aria-label="Фирменный бокс Volodium Parfum" aria-pressed="false"></button>
         </div>
       </div>
     </div>
@@ -1120,7 +1127,7 @@
 
   <!-- Scripts -->
   <script src="assets/data/perfumes.js?v=20261128_v4"></script>
-  <script src="assets/js/app.js?v=20261130_v1"></script>
+  <script src="assets/js/app.js?v=20261201_hero3"></script>
 
   <!-- Accordion Interaction Script -->
   <script>

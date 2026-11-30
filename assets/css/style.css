@@ -17033,3 +17033,239 @@ body.hero-cinematic-active .header .trigger-cart svg {
   color: #76726B;
 }
 
+
+.hero-brand-visual { width: 100%; flex-direction: column; pointer-events: auto; }
+.hero-gift-img { display: none; width: 100%; height: auto; }
+.show-gift .hero-visual-frame { display: block; width: 100%; border-radius: 16px; overflow: hidden; }
+.show-gift .hero-visual-img { display: none; }
+.show-gift .hero-gift-img { display: block; }
+.hero-banner-dots { display: flex; justify-content: center; }
+.hero-banner-dots button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; background: transparent; padding: 0; cursor: pointer; }
+.hero-banner-dots button::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #a99f98; }
+.hero-banner-dots button[aria-pressed="true"]::after { background: #711725; }
+@media (min-width: 769px) {
+  .hero-brand-section.show-gift { background: #f5efe7; }
+  .hero-banner-dots { position: absolute; bottom: 0; align-self: center; background: #faf7f2; border-radius: 20px; }
+}
+@media (max-width: 768px) {
+  .hero-brand-visual .hero-visual-frame { aspect-ratio: 16 / 9; }
+}
+
+@media (min-width: 769px) {
+  .hero-brand-section {
+    padding: clamp(1.5rem, 3vh, 2.5rem) 0;
+  }
+
+  .hero-brand-grid {
+    min-height: clamp(390px, 52vh, 560px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+    gap: clamp(2rem, 4vw, 4rem);
+  }
+
+  .hero-brand-visual {
+    min-height: 0;
+  }
+
+  .hero-brand-visual .hero-visual-frame {
+    max-width: 680px;
+  }
+}
+
+/* Hero carousel layout and touch targets */
+.hero-visual-frame {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: none;
+  overflow: hidden;
+  border-radius: 0;
+  box-shadow: 0 12px 34px rgba(45, 32, 22, 0.12);
+}
+
+.hero-visual-img,
+.hero-gift-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  transition: opacity 0.35s ease;
+}
+
+.hero-gift-img { display: none; }
+.show-gift .hero-visual-img { display: none; }
+.show-gift .hero-gift-img { display: block; }
+
+.hero-banner-dots {
+  position: static;
+  align-self: center;
+  margin-top: 12px;
+  padding: 3px 8px;
+}
+
+.hero-brand-visual { min-width: 0; }
+.hero-brand-section { background-color: #FAF7F2; background-image: none; }
+
+@media (min-width: 769px) {
+  .hero-brand-grid {
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-brand-visual { touch-action: pan-y; }
+  .hero-visual-frame { border-radius: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-visual-img, .hero-gift-img { transition: none; }
+}
+
+@media (max-width: 768px) {
+  .hero-brand-visual {
+    width: calc(100% + 40px);
+    margin-left: -20px;
+  }
+
+  .hero-visual-frame {
+    border-radius: 0;
+  }
+
+  .hero-visual-img,
+  .hero-gift-img {
+    transform: scale(1.06);
+  }
+}
+
+/* Zoom the hero photos inside the edge-to-edge frame */
+.hero-visual-frame {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.hero-visual-img,
+.hero-gift-img {
+  object-fit: cover;
+  transform: scale(1.16);
+}
+
+@media (max-width: 768px) {
+  .hero-brand-visual {
+    width: calc(100% + 40px);
+    margin-left: -20px;
+  }
+}
+
+/* Give both hero slides a larger frame without cropping their artwork */
+.hero-visual-img,
+.hero-gift-img {
+  transform: none;
+}
+
+.hero-visual-frame {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+@media (min-width: 769px) {
+  .hero-brand-grid.container {
+    width: calc(100% - 80px);
+    max-width: 1560px;
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    gap: clamp(2rem, 3vw, 3.5rem);
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-brand-visual {
+    width: 100vw;
+    margin-left: 0;
+  }
+
+  .hero-visual-frame {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+
+  .hero-visual-img,
+  .hero-gift-img {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+}
+
+/* Keep carousel photos in one enlarged, consistently rounded frame */
+.hero-visual-frame,
+.show-gift .hero-visual-frame {
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+@media (min-width: 769px) {
+  .hero-brand-visual {
+    width: calc(100% + 8vw);
+    margin-right: -8vw;
+  }
+
+  .hero-visual-frame {
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-visual-frame,
+  .show-gift .hero-visual-frame {
+    border-radius: 0;
+  }
+}
+
+
+/* Stable hero carousel slide: move full images without blending their edges */
+.hero-visual-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+}
+
+.hero-visual-frame > .hero-slide {
+  display: block !important;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+  transform: translate3d(100%, 0, 0);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform 420ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+
+.hero-visual-frame > .hero-slide:first-child {
+  transform: translate3d(0, 0, 0);
+}
+
+.hero-visual-frame > .hero-slide[hidden] {
+  display: none !important;
+}
+
+.hero-banner-dots[hidden],
+.hero-banner-dots button[hidden] {
+  display: none !important;
+}
+
+.hero-visual-frame > .hero-promo-img {
+  object-fit: contain;
+  background: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-visual-frame > .hero-slide {
+    transition: none;
+    will-change: auto;
+  }
+}

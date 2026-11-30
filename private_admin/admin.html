@@ -815,18 +815,40 @@
 
               <!-- Hero Box Photo -->
               <div class="vp-card">
-                <div class="vp-card-head"><h3>Фотография подарочной упаковки (справа)</h3></div>
+                <div class="vp-card-head"><h3>Фотографии карусели главной</h3></div>
                 <div class="vp-form-grid single">
                   <div class="vp-upload-block">
-                    <label>Подарочная коробка Volodium</label>
+                    <label for="scHeroPromoImg">Фото первого слайда — акция 5+1</label>
                     <div class="vp-upload-row">
-                      <input type="text" id="scHeroBoxImg" placeholder="assets/images/volodium_box_stones.jpg">
+                      <input type="text" id="scHeroPromoImg" placeholder="assets/images/hero_newyear_5plus1.jpg">
+                      <label class="vp-btn vp-btn-outline vp-btn-sm vp-upload-trigger">
+                        <span>Загрузить фото</span>
+                        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-upload-target="scHeroPromoImg" data-upload-folder="hero">
+                      </label>
+                    </div>
+                    <label class="vp-checkbox-row" style="margin-top:10px;"><input type="checkbox" id="scHeroPromoEnabled" checked>Показывать фото на сайте</label>
+                  </div>
+                  <div class="vp-upload-block" style="margin-top:16px;">
+                    <label for="scHeroGiftImg">Фото второго слайда — новогодние подарки</label>
+                    <div class="vp-upload-row">
+                      <input type="text" id="scHeroGiftImg" placeholder="assets/images/hero_gifts.jpg">
+                      <label class="vp-btn vp-btn-outline vp-btn-sm vp-upload-trigger">
+                        <span>Загрузить фото</span>
+                        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-upload-target="scHeroGiftImg" data-upload-folder="hero">
+                      </label>
+                    </div>
+                    <label class="vp-checkbox-row" style="margin-top:10px;"><input type="checkbox" id="scHeroGiftEnabled" checked>Показывать фото на сайте</label>
+                  </div>
+                  <div class="vp-upload-block" style="margin-top:16px;">
+                    <label for="scHeroBoxImg">Фото последнего слайда — коробка</label>
+                    <div class="vp-upload-row">
+                      <input type="text" id="scHeroBoxImg" placeholder="assets/images/hero_box_stones_full.jpg">
                       <label class="vp-btn vp-btn-outline vp-btn-sm vp-upload-trigger">
                         <span>Загрузить фото</span>
                         <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-upload-target="scHeroBoxImg" data-upload-folder="hero" data-preview-img="lhsBoxImg">
                       </label>
                     </div>
-                    <p style="font-size: 12px; color: var(--text-dim); margin-top: 6px;">Рекомендуется студийное фото на белом фоне или прозрачный PNG. Фон автоматически адаптируется под стилистику сайта.</p>
+                    <label class="vp-checkbox-row" style="margin-top:10px;"><input type="checkbox" id="scHeroBoxEnabled" checked>Показывать фото на сайте</label>
                   </div>
                 </div>
               </div>
@@ -1876,6 +1898,6 @@
 
   <!-- Master Data & Admin Engine -->
   <script src="/assets/data/perfumes.js?v=20261125_v2"></script>
-  <script src="/_atelier_assets/admin.js?v=20261125_v2"></script>
+  <script src="/_atelier_assets/admin.js?v=20261201_hero3"></script>
 </body>
 </html>

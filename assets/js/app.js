@@ -3968,11 +3968,59 @@ function renderCabinetContent() {
 }
 
 function initCustomerCabinet() {
-  // Email login & customer cabinet is temporarily disabled by request
-  const existingBtn = document.getElementById('hdrCabinetBtn');
-  if (existingBtn) existingBtn.remove();
-  const existingModal = document.getElementById('customerCabinetModalBackdrop');
-  if (existingModal) existingModal.remove();
+  // 1. Inject cabinet button into header-actions if not already present
+  const actions = document.querySelector('.header-actions');
+  if (actions && !document.getElementById('hdrCabinetBtn')) {
+    const btn = document.createElement('button');
+    btn.className = 'hdr-minimal-btn';
+    btn.id = 'hdrCabinetBtn';
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'Личный кабинет');
+    btn.title = 'Личный кабинет / Войти';
+    btn.onclick = openCustomerCabinet;
+    btn.style.position = 'relative';
+    btn.innerHTML = `
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </svg>
+      <span class="cabinet-status-dot" id="cabinetStatusDot" style="display: none;"></span>
+    `;
+    const cartBtn = actions.querySelector('.trigger-cart');
+    if (cartBtn) {
+      actions.insertBefore(btn, cartBtn);
+    } else {
+      actions.appendChild(btn);
+    }
+  }
+
+  // 2. Inject modal dialog if not present
+  if (!document.getElementById('customerCabinetModalBackdrop')) {
+    const modalHtml = `
+      <div class="vp-cabinet-backdrop" id="customerCabinetModalBackdrop" role="dialog" aria-modal="true" aria-label="Личный кабинет">
+        <div class="vp-cabinet-dialog">
+          <div class="vp-cabinet-header">
+            <div class="vp-cabinet-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span id="cabinetModalTitle">Личный кабинет</span>
+            </div>
+            <button type="button" class="vp-cabinet-close" onclick="closeCustomerCabinet()" aria-label="Закрыть">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="vp-cabinet-body" id="customerCabinetBody"></div>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    const backdrop = document.getElementById('customerCabinetModalBackdrop');
+    if (backdrop) {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeCustomerCabinet();
+      });
+    }
+  }
 }
 
 function openCheckoutModal() {
@@ -4012,9 +4060,21 @@ function initCheckoutForm() {
   const checkoutBackdrop = document.getElementById('checkoutModalBackdrop');
   const messengerButtons = document.querySelectorAll('.cms-btn');
 
-  // Email OTP verification in checkout is temporarily disabled
-  const existingEmailGroup = document.getElementById('checkoutEmailGroup');
-  if (existingEmailGroup) existingEmailGroup.remove();
+  // Optional email field in checkout form
+  if (form && !document.getElementById('checkoutEmailGroup')) {
+    const phoneGroup = form.querySelector('#orderPhone')?.closest('.form-group') || form.firstElementChild;
+    const emailGroupHtml = `
+      <div class="form-group" id="checkoutEmailGroup" style="margin-bottom: 1.25rem;">
+        <label class="form-label" for="orderEmail">Электронная почта <span style="font-weight: 400; color: #8E8E93;">(для чека и трек-номера СДЭК)</span></label>
+        <input type="email" id="orderEmail" name="email" class="form-input" placeholder="example@mail.ru" autocomplete="email">
+      </div>
+    `;
+    if (phoneGroup && phoneGroup.parentNode) {
+      phoneGroup.insertAdjacentHTML('afterend', emailGroupHtml);
+    } else {
+      form.insertAdjacentHTML('afterbegin', emailGroupHtml);
+    }
+  }
 
   if (messengerButtons.length) {
     messengerButtons.forEach((btn) => {

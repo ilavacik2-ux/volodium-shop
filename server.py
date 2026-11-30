@@ -249,18 +249,23 @@ def send_otp_email(email: str, code: str) -> bool:
         from email.mime.multipart import MIMEMultipart
 
         msg = MIMEMultipart("alternative")
-        msg["Subject"] = f"Ваш код авторизации VOLODIUM PARFUM: {code}"
-        msg["From"] = f"VOLODIUM PARFUM <{smtp_from}>"
+        msg["Subject"] = f"Код подтверждения VOLODIUM PARFUM: {code}"
+        sender_header = smtp_from if ("<" in smtp_from and ">" in smtp_from) else f"VOLODIUM PARFUM <{smtp_from}>"
+        msg["From"] = sender_header
         msg["To"] = email
 
-        text_content = f"Здравствуйте!\n\nВаш 4-значный код для входа и оформления заказа: {code}\nКод действителен в течение 10 минут.\n\nVOLODIUM PARFUM"
+        text_content = f"Здравствуйте!\n\nВаш 4-значный код подтверждения: {code}\nКод действителен в течение 10 минут.\n\nVOLODIUM PARFUM\nhttps://volodiumparfum.ru"
         html_content = f"""
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #0c0d10; color: #FAF8F5; padding: 40px 20px; text-align: center;">
-            <div style="max-width: 480px; margin: 0 auto; background: #16171d; border: 1px solid rgba(197, 160, 89, 0.25); border-radius: 16px; padding: 36px 24px;">
-                <h1 style="font-size: 20px; letter-spacing: 2px; text-transform: uppercase; color: #FAF8F5; margin-bottom: 24px;">VOLODIUM PARFUM</h1>
-                <p style="font-size: 15px; color: #c4bfb6; line-height: 1.5; margin-bottom: 28px;">Ваш одноразовый код для подтверждения почты и оформления заказа:</p>
-                <div style="font-size: 38px; font-weight: 700; letter-spacing: 8px; color: #E8D3A2; background: rgba(197, 160, 89, 0.08); border: 1px dashed #C5A059; border-radius: 12px; padding: 18px 0; margin-bottom: 24px;">{code}</div>
-                <p style="font-size: 13px; color: #87827b; margin-bottom: 0;">Код действителен в течение 10 минут. Если вы не запрашивали этот код, просто проигнорируйте письмо.</p>
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #FAF8F5; color: #1B1819; padding: 40px 20px; text-align: center;">
+            <div style="max-width: 480px; margin: 0 auto; background: #FFFFFF; border: 1px solid rgba(129, 32, 32, 0.15); border-radius: 20px; padding: 40px 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.04);">
+                <div style="font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #812020; font-weight: 600; margin-bottom: 20px;">VOLODIUM PARFUM</div>
+                <h1 style="font-size: 22px; font-weight: 600; color: #1B1819; margin-bottom: 12px; line-height: 1.3;">Код подтверждения</h1>
+                <p style="font-size: 15px; color: #6E6869; line-height: 1.5; margin-bottom: 28px;">Используйте этот одноразовый код для входа в личный кабинет и оформления заказов:</p>
+                <div style="font-size: 36px; font-weight: 700; letter-spacing: 10px; color: #812020; background: rgba(129, 32, 32, 0.05); border: 1.5px dashed rgba(129, 32, 32, 0.35); border-radius: 14px; padding: 18px 0; margin-bottom: 24px;">{code}</div>
+                <p style="font-size: 13px; color: #9A9495; line-height: 1.4; margin-bottom: 0;">Код действует 10 минут. Если вы не запрашивали код, просто проигнорируйте это письмо.</p>
+            </div>
+            <div style="margin-top: 24px; font-size: 12px; color: #A09A9B; letter-spacing: 1px;">
+                © VOLODIUM PARFUM • Селективная и нишевая парфюмерия
             </div>
         </div>
         """

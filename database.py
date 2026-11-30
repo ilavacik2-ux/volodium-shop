@@ -1747,12 +1747,16 @@ def toggle_customer_discount(customer_id: int, discount_used: Optional[int] = No
         return cur.rowcount > 0
 
 
+def _get_otp_salt() -> str:
+    return os.environ.get("VP_SECRET_KEY", "VP_AUTH_SALT_v1")
+
+
 def create_auth_code(email: str, raw_code: str) -> bool:
     norm_email = normalize_email(email)
     if not norm_email or not raw_code:
         return False
-    # Salt and hash code
-    code_hash = hashlib.sha256(f"{norm_email}:{raw_code}:VP_SALT".encode("utf-8")).hexdigest()
+    # Salt and hash code with environment secret
+    code_hash = hashlib.sha256(f"{norm_email}:{raw_code}:{_get_otp_salt()}".encode("utf-8")).hexdigest()
     now = time.time()
     expires_at = now + 600.0  # 10 minutes
     with get_db() as conn:
@@ -1788,7 +1792,7 @@ def verify_auth_code(email: str, raw_code: str) -> Tuple[bool, str]:
             return False, "Превышено количество попыток ввода. Запросите новый код"
 
         expected_hash = row["code_hash"]
-        actual_hash = hashlib.sha256(f"{norm_email}:{raw_code}:VP_SALT".encode("utf-8")).hexdigest()
+        actual_hash = hashlib.sha256(f"{norm_email}:{raw_code}:{_get_otp_salt()}".encode("utf-8")).hexdigest()
         if not hmac.compare_digest(expected_hash, actual_hash):
             cur.execute("UPDATE customer_auth_codes SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
             conn.commit()
@@ -1914,8 +1918,9 @@ def create_order(order_data: Dict[str, Any]) -> Dict[str, Any]:
         )
         order_id = cur.lastrowid
 
-        # If discount was applied or welcome promo used, mark customer discount_used = 1
-        if discount_amount > 0 or promo_code in ("СТАРТ", "START"):
+        # Only mark customer discount_used if order was placed by an AUTHENTICATED customer session
+        is_authenticated_order = bool(order_data.get("customer_id"))
+        if is_authenticated_order and customer_id and (discount_amount > 0 or promo_code in ("СТАРТ", "START")):
             cur.execute("UPDATE customers SET discount_used = 1 WHERE id = ?", (customer_id,))
 
         conn.commit()

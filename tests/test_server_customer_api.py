@@ -141,3 +141,15 @@ def test_guest_order_creation():
     assert data["ok"] is True
     assert data["order"]["customer_name"] == "Илья"
     assert data["order"]["order_number"].startswith("VP-")
+
+
+def test_customer_otp_rate_limiting():
+    test_email = "ratelimit_test@volodium.ru"
+    # Send 5 requests -> OK
+    for _ in range(5):
+        r = client.post("/api/customer/request-code", json={"email": test_email})
+        assert r.status_code == 200
+    # 6th request must be rejected with 429 Too Many Requests
+    r_blocked = client.post("/api/customer/request-code", json={"email": test_email})
+    assert r_blocked.status_code == 429
+    assert "Слишком много запросов" in r_blocked.json()["detail"]

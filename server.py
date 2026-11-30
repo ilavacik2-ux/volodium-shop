@@ -853,6 +853,16 @@ async def customer_request_code(payload: CustomerRequestCodePayload, request: Re
         mins = max(1, (remain + 59) // 60)
         raise HTTPException(status_code=429, detail=f"Слишком много запросов кода. Попробуйте через {mins} мин.")
 
+    # Global per-IP rate limit to protect mail server from spamming
+    ip_key = f"otp_ip:{ip}"
+    is_ip_locked, ip_remain = db.check_rate_limit(ip_key)
+    if is_ip_locked:
+        mins = max(1, (ip_remain + 59) // 60)
+        raise HTTPException(status_code=429, detail=f"Слишком много запросов с вашего адреса. Попробуйте через {mins} мин.")
+
+    db.record_rate_limit_fail(rl_key, max_fails=5, lockout_minutes=10)
+    db.record_rate_limit_fail(ip_key, max_fails=15, lockout_minutes=15)
+
     code = f"{secrets.randbelow(9000) + 1000}"
     db.create_auth_code(email, code)
     smtp_configured = bool(
@@ -879,12 +889,19 @@ async def customer_verify_code(payload: CustomerVerifyCodePayload, request: Requ
     if not email or not code:
         raise HTTPException(status_code=400, detail="Email и код обязательны для заполнения")
 
+    ip = get_client_ip(request)
+    verify_key = f"verify:{ip}:{email}"
+    is_locked, remain = db.check_rate_limit(verify_key)
+    if is_locked:
+        mins = max(1, (remain + 59) // 60)
+        raise HTTPException(status_code=429, detail=f"Слишком много неверных попыток. Доступ временно заблокирован на {mins} мин.")
+
     ok, msg = db.verify_auth_code(email, code)
     if not ok:
+        db.record_rate_limit_fail(verify_key, max_fails=5, lockout_minutes=15)
         raise HTTPException(status_code=400, detail=msg)
 
     cust = db.get_or_create_customer(email, payload.name or "", payload.phone or "")
-    ip = get_client_ip(request)
     ua = request.headers.get("user-agent") or ""
     raw_token = db.create_customer_session(cust["id"], ip=ip, user_agent=ua)
 

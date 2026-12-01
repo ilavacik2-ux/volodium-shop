@@ -1033,17 +1033,29 @@ function initHeroBanners() {
     }
   }
 
+  let resumeTimer;
   function schedule() {
     clearInterval(timer);
+    if (frame._heroTimer) clearInterval(frame._heroTimer);
     if (!manual && !document.hidden && !reducedMotion.matches) {
-      timer = setInterval(() => show(current + 1), 6500);
+      timer = setInterval(() => show(current + 1), 4500);
+      frame._heroTimer = timer;
     }
   }
 
-  dots.forEach((dot, index) => dot.addEventListener('click', () => {
+  function pauseAndResume() {
     manual = true;
-    show(index);
     schedule();
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(() => {
+      manual = false;
+      schedule();
+    }, 10000);
+  }
+
+  dots.forEach((dot, index) => dot.addEventListener('click', () => {
+    show(index);
+    pauseAndResume();
   }));
 
   frame.addEventListener('pointerdown', event => {
@@ -1058,9 +1070,8 @@ function initHeroBanners() {
     const deltaY = event.clientY - pointerStart.y;
     pointerStart = null;
     if (Math.abs(deltaX) < 52 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
-    manual = true;
     show(current + (deltaX < 0 ? 1 : -1));
-    schedule();
+    pauseAndResume();
   });
 
   frame.addEventListener('pointercancel', () => { pointerStart = null; });

@@ -813,44 +813,14 @@
                 </div>
               </div>
 
-              <!-- Hero Box Photo -->
+              <!-- Hero Carousel Slides -->
               <div class="vp-card">
-                <div class="vp-card-head"><h3>Фотографии карусели главной</h3></div>
-                <div class="vp-form-grid single">
-                  <div class="vp-upload-block">
-                    <label for="scHeroPromoImg">Фото первого слайда — акция 5+1</label>
-                    <div class="vp-upload-row">
-                      <input type="text" id="scHeroPromoImg" placeholder="assets/images/hero_newyear_5plus1.jpg">
-                      <label class="vp-btn vp-btn-outline vp-btn-sm vp-upload-trigger">
-                        <span>Загрузить фото</span>
-                        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-upload-target="scHeroPromoImg" data-upload-folder="hero">
-                      </label>
-                    </div>
-                    <label class="vp-checkbox-row" style="margin-top:10px;"><input type="checkbox" id="scHeroPromoEnabled" checked>Показывать фото на сайте</label>
-                  </div>
-                  <div class="vp-upload-block" style="margin-top:16px;">
-                    <label for="scHeroGiftImg">Фото второго слайда — новогодние подарки</label>
-                    <div class="vp-upload-row">
-                      <input type="text" id="scHeroGiftImg" placeholder="assets/images/hero_gifts.jpg">
-                      <label class="vp-btn vp-btn-outline vp-btn-sm vp-upload-trigger">
-                        <span>Загрузить фото</span>
-                        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-upload-target="scHeroGiftImg" data-upload-folder="hero">
-                      </label>
-                    </div>
-                    <label class="vp-checkbox-row" style="margin-top:10px;"><input type="checkbox" id="scHeroGiftEnabled" checked>Показывать фото на сайте</label>
-                  </div>
-                  <div class="vp-upload-block" style="margin-top:16px;">
-                    <label for="scHeroBoxImg">Фото последнего слайда — коробка</label>
-                    <div class="vp-upload-row">
-                      <input type="text" id="scHeroBoxImg" placeholder="assets/images/hero_box_stones_full.jpg">
-                      <label class="vp-btn vp-btn-outline vp-btn-sm vp-upload-trigger">
-                        <span>Загрузить фото</span>
-                        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-upload-target="scHeroBoxImg" data-upload-folder="hero" data-preview-img="lhsBoxImg">
-                      </label>
-                    </div>
-                    <label class="vp-checkbox-row" style="margin-top:10px;"><input type="checkbox" id="scHeroBoxEnabled" checked>Показывать фото на сайте</label>
-                  </div>
+                <div class="vp-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                  <h3>Фотографии карусели главной</h3>
+                  <button type="button" class="vp-btn vp-btn-outline vp-btn-sm" id="scHeroAddSlideBtn">+ Добавить слайд</button>
                 </div>
+                <p class="vp-muted" style="margin:0 0 14px;font-size:13px;">Первый слайд открывается сразу при входе на сайт. Меняйте порядок стрелками ↑↓ или добавляйте новые баннеры.</p>
+                <div id="scHeroSlidesList" style="display:flex;flex-direction:column;gap:12px;"></div>
               </div>
             </div>
 

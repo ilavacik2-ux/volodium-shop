@@ -316,17 +316,44 @@ function applySiteContent(sc) {
       if (ctaQuiz && h.ctaQuizText) ctaQuiz.textContent = h.ctaQuizText;
 
       const boxImg = document.querySelector('#hero .hero-stones-image, #hero .hero-box-image');
-      const carouselSlides = [
-        { id: 'promo', image: h.promoImage, enabled: h.promoEnabled },
-        { id: 'gift', image: h.giftImage, enabled: h.giftEnabled },
-        { id: 'box', image: h.boxImage || h.portraitImage, enabled: h.boxEnabled },
-      ];
-      for (const item of carouselSlides) {
-        const slide = document.querySelector(`#hero .hero-slide[data-slide-id="${item.id}"]`);
-        const dot = document.querySelector(`#hero .hero-banner-dots [data-slide-id="${item.id}"]`);
-        if (slide && item.image) slide.src = resolveSafeMediaUrl(item.image, slide.src);
-        if (slide) slide.hidden = item.enabled === false;
-        if (dot) dot.hidden = item.enabled === false;
+      if (Array.isArray(h.slides) && h.slides.length > 0) {
+        const frame = document.querySelector('#hero .hero-visual-frame');
+        const dotsWrap = document.querySelector('#hero .hero-banner-dots');
+        const activeSlides = h.slides.filter((s) => s && s.enabled !== false && s.image);
+        if (frame && dotsWrap && activeSlides.length > 0) {
+          frame.innerHTML = '';
+          dotsWrap.innerHTML = '';
+          activeSlides.forEach((item, idx) => {
+            const img = document.createElement('img');
+            img.src = resolveSafeMediaUrl(item.image, 'assets/images/hero_newyear_5plus1.jpg');
+            img.alt = item.alt || `Баннер Volodium Parfum ${idx + 1}`;
+            img.className = 'hero-visual-img hero-slide';
+            img.dataset.slideId = item.id || `slide-${idx + 1}`;
+            if (idx === 0) img.setAttribute('fetchpriority', 'high');
+            frame.appendChild(img);
+
+            const dot = document.createElement('button');
+            dot.type = 'button';
+            dot.dataset.slideId = item.id || `slide-${idx + 1}`;
+            dot.setAttribute('aria-label', item.alt || `Слайд ${idx + 1}`);
+            dot.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
+            dotsWrap.appendChild(dot);
+          });
+          if (typeof initHeroBanners === 'function') initHeroBanners();
+        }
+      } else {
+        const carouselSlides = [
+          { id: 'promo', image: h.promoImage, enabled: h.promoEnabled },
+          { id: 'gift', image: h.giftImage, enabled: h.giftEnabled },
+          { id: 'box', image: h.boxImage || h.portraitImage, enabled: h.boxEnabled },
+        ];
+        for (const item of carouselSlides) {
+          const slide = document.querySelector(`#hero .hero-slide[data-slide-id="${item.id}"]`);
+          const dot = document.querySelector(`#hero .hero-banner-dots [data-slide-id="${item.id}"]`);
+          if (slide && item.image) slide.src = resolveSafeMediaUrl(item.image, slide.src);
+          if (slide) slide.hidden = item.enabled === false;
+          if (dot) dot.hidden = item.enabled === false;
+        }
       }
       if (boxImg && (h.boxImage || h.portraitImage)) {
         boxImg.src = resolveSafeMediaUrl(h.boxImage || h.portraitImage, 'assets/images/volodium_box_stones.jpg');
@@ -701,6 +728,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initHeroBanners();
   initCatalog();
   initCart();
+  initRussianPhonePrefix();
   initCustomerCabinet();
   refreshCustomerState();
   initProductDeepLinking();
@@ -3802,21 +3830,32 @@ function renderCabinetContent() {
       // Tab 3: Profile & Discounts
       tabContentHtml = `
         <div class="vp-profile-info-card">
-          <h4 class="vp-profile-info-heading">Персональные данные</h4>
-          <div class="vp-profile-grid">
-            <div class="vp-profile-field">
-              <span class="vp-profile-label">Email для заказов</span>
-              <strong class="vp-profile-value">${escapeHtml(CURRENT_CUSTOMER.email)}</strong>
-            </div>
-            <div class="vp-profile-field">
-              <span class="vp-profile-label">Имя покупателя</span>
-              <strong class="vp-profile-value">${escapeHtml(CURRENT_CUSTOMER.name || 'Не указано')}</strong>
-            </div>
-            <div class="vp-profile-field">
-              <span class="vp-profile-label">Телефон</span>
-              <strong class="vp-profile-value">${escapeHtml(CURRENT_CUSTOMER.phone || 'Не указан')}</strong>
-            </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+            <h4 class="vp-profile-info-heading" style="margin-bottom: 0;">Персональные данные</h4>
+            <span style="font-size: 11px; color: #76726B;">Укажите имя для обращения и быстрого заказа</span>
           </div>
+
+          <form id="cabinetProfileForm" style="margin-bottom: 18px;">
+            <div class="vp-profile-grid" style="margin-bottom: 14px;">
+              <div class="vp-profile-field">
+                <span class="vp-profile-label">Email для заказов</span>
+                <div class="vp-profile-static-email" title="Привязанная почта">${escapeHtml(CURRENT_CUSTOMER.email)}</div>
+              </div>
+              <div class="vp-profile-field">
+                <label class="vp-profile-label" for="profileNameInput">Имя покупателя</label>
+                <input type="text" id="profileNameInput" class="vp-cabinet-input" style="padding: 10px 14px; font-size: 14px;" placeholder="Ваше имя" value="${escapeHtml(CURRENT_CUSTOMER.name || '')}" maxlength="60">
+              </div>
+              <div class="vp-profile-field">
+                <label class="vp-profile-label" for="profilePhoneInput">Телефон</label>
+                <input type="tel" id="profilePhoneInput" class="vp-cabinet-input" style="padding: 10px 14px; font-size: 14px;" placeholder="+7 (999) 000-00-00" value="${escapeHtml(CURRENT_CUSTOMER.phone || '')}" maxlength="25">
+              </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end;">
+              <button type="submit" class="vp-cabinet-btn-primary" id="btnSaveProfile" style="padding: 10px 24px; font-size: 13px; border-radius: 999px;">
+                Сохранить имя
+              </button>
+            </div>
+          </form>
 
           <div class="vp-profile-promo-box">
             <div class="vp-profile-promo-head">
@@ -3852,8 +3891,8 @@ function renderCabinetContent() {
         <div class="vp-user-badge-left">
           <div class="vp-user-avatar">${initials}</div>
           <div class="vp-user-details">
-            <div class="vp-user-email">${escapeHtml(CURRENT_CUSTOMER.email)}</div>
-            <div class="vp-user-meta">${escapeHtml(CURRENT_CUSTOMER.name || 'Покупатель')} ${escapeHtml(CURRENT_CUSTOMER.phone ? '• ' + CURRENT_CUSTOMER.phone : '')}</div>
+            <div class="vp-user-email">${escapeHtml(CURRENT_CUSTOMER.name || CURRENT_CUSTOMER.email)}</div>
+            <div class="vp-user-meta">${escapeHtml(CURRENT_CUSTOMER.name ? CURRENT_CUSTOMER.email : 'Покупатель')} ${escapeHtml(CURRENT_CUSTOMER.phone ? '• ' + CURRENT_CUSTOMER.phone : '')}</div>
           </div>
         </div>
         <div class="vp-user-badge-right">${discountPillHtml}</div>
@@ -3867,6 +3906,56 @@ function renderCabinetContent() {
         <button type="button" class="vp-cabinet-btn-secondary" id="btnCabinetLogout">Выйти из аккаунта</button>
       </div>
     `;
+
+    // Bind profile save form
+    const profileForm = body.querySelector('#cabinetProfileForm');
+    if (profileForm) {
+      profileForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const nameInput = profileForm.querySelector('#profileNameInput');
+        const phoneInput = profileForm.querySelector('#profilePhoneInput');
+        const saveBtn = profileForm.querySelector('#btnSaveProfile');
+        const name = (nameInput?.value || '').trim();
+        const phone = (phoneInput?.value || '').trim();
+
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Сохранение...';
+        }
+
+        try {
+          const res = await fetch('/api/customer/profile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, phone })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.detail || 'Не удалось сохранить имя');
+            if (saveBtn) {
+              saveBtn.disabled = false;
+              saveBtn.textContent = 'Сохранить имя';
+            }
+            return;
+          }
+          if (data.customer) {
+            CURRENT_CUSTOMER = data.customer;
+          } else {
+            CURRENT_CUSTOMER.name = name;
+            CURRENT_CUSTOMER.phone = phone;
+          }
+          showToast('✓ Данные успешно сохранены!');
+          updateCabinetUiState();
+          renderCabinetContent();
+        } catch (err) {
+          showToast('Ошибка сохранения данных');
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Сохранить имя';
+          }
+        }
+      };
+    }
 
     // Bind tab clicks
     body.querySelectorAll('[data-cab-tab]').forEach(btn => {
@@ -4172,6 +4261,26 @@ function closeCheckoutModal() {
 window.openCheckoutModal = openCheckoutModal;
 window.closeCheckoutModal = closeCheckoutModal;
 
+function initRussianPhonePrefix() {
+  document.addEventListener('focusin', (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'tel' || !input.placeholder.startsWith('+7')) return;
+    if (!input.value.trim()) {
+      input.value = '+7 ';
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  });
+
+  document.addEventListener('input', (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'tel' || !input.placeholder.startsWith('+7')) return;
+    if (!input.value.trim()) {
+      input.value = '+7 ';
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  });
+}
+
 function initCheckoutForm() {
   const form = document.getElementById('checkoutForm');
   const closeBtn = document.getElementById('btnCheckoutClose');
@@ -4220,9 +4329,12 @@ function initCheckoutForm() {
   }
 
   if (!form) return;
+  const submitButton = form.querySelector('[type="submit"]');
+  let submitting = false;
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (submitting || !cart.length) return;
     const name = form.querySelector('[name="name"]')?.value.trim();
     const phone = form.querySelector('[name="phone"]')?.value.trim();
     const email = form.querySelector('[name="email"]')?.value.trim();
@@ -4250,7 +4362,10 @@ function initCheckoutForm() {
 
     // Send order to backend API for verification & DB record
     const orderPayload = {
-      items: cart,
+      items: cart.map(item => {
+        const box = AROMA_BOXES_DATA.find(box => box.id === item.itemId);
+        return box?.perfumes?.length ? { ...item, perfumes: [...box.perfumes] } : { ...item };
+      }),
       subtotal: subtotal,
       discount_amount: promoDiscount,
       promo_code: appliedPromo ? appliedPromo.code : '',
@@ -4264,6 +4379,8 @@ function initCheckoutForm() {
       customer_email: (CURRENT_CUSTOMER && CURRENT_CUSTOMER.email) || email || ''
     };
 
+    submitting = true;
+    submitButton.disabled = true;
     let createdOrder = null;
     try {
       const resp = await fetch('/api/orders/create', {
@@ -4287,12 +4404,19 @@ function initCheckoutForm() {
       console.error('Order creation error:', err);
       showToast('Ошибка при оформлении заказа. Попробуйте еще раз.');
       return;
+    } finally {
+      submitting = false;
+      submitButton.disabled = false;
     }
 
     const orderNumber = createdOrder?.order_number || `VP-${Date.now().toString().slice(-6)}`;
-    const itemsListText = cart.map((item, idx) => 
-      `${idx + 1}. ${item.name} (${item.volume}) x ${item.qty} шт. = ${formatPrice(item.price * item.qty)}`
-    ).join('\n');
+    const itemsListText = orderPayload.items.map((item, idx) => {
+      const volume = item.perfumes?.length
+        ? `${item.perfumes.length} × ${item.volume.replace(/ml$/i, ' мл')}`
+        : item.volume;
+      const line = `${idx + 1}. ${item.name} (${volume}) × ${item.qty} шт. = ${formatPrice(item.price * item.qty)}`;
+      return [line, ...(item.perfumes || []).map(name => `   • ${name}`)].join('\n');
+    }).join('\n');
 
     let promoInfo = '';
     let giftInfo = '';

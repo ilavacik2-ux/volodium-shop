@@ -16984,6 +16984,21 @@ body.hero-cinematic-active .header .trigger-cart svg {
   word-break: break-all;
 }
 
+.vp-profile-static-email {
+  padding: 10px 14px;
+  background: rgba(17, 18, 22, 0.03);
+  border: 1px solid #E8E6E1;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #111216;
+  font-weight: 500;
+  word-break: break-all;
+  box-sizing: border-box;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+}
+
 .vp-profile-promo-box {
   background: #FFFFFF;
   border: 1px solid rgba(129, 32, 32, 0.16);
@@ -17259,8 +17274,8 @@ body.hero-cinematic-active .header .trigger-cart svg {
 }
 
 .hero-visual-frame > .hero-promo-img {
-  object-fit: contain;
-  background: #fff;
+  object-fit: cover;
+  object-position: center;
 }
 
 @media (prefers-reduced-motion: reduce) {

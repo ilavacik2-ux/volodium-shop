@@ -2221,12 +2221,7 @@
     if ($('scHeroDesc')) $('scHeroDesc').value = hero.description || '';
     if ($('scCtaCatalog')) $('scCtaCatalog').value = hero.ctaCatalogText || 'Каталог ароматов';
     if ($('scCtaQuiz')) $('scCtaQuiz').value = hero.ctaQuizText || 'Подобрать аромат';
-    if ($('scHeroPromoImg')) $('scHeroPromoImg').value = hero.promoImage || 'assets/images/hero_newyear_5plus1.jpg';
-    if ($('scHeroGiftImg')) $('scHeroGiftImg').value = hero.giftImage || 'assets/images/hero_gifts.jpg';
-    if ($('scHeroBoxImg')) $('scHeroBoxImg').value = hero.boxImage || hero.portraitImage || 'assets/images/hero_box_stones_full.jpg';
-    if ($('scHeroPromoEnabled')) $('scHeroPromoEnabled').checked = hero.promoEnabled !== false;
-    if ($('scHeroGiftEnabled')) $('scHeroGiftEnabled').checked = hero.giftEnabled !== false;
-    if ($('scHeroBoxEnabled')) $('scHeroBoxEnabled').checked = hero.boxEnabled !== false;
+    renderHeroSlidesEditor(hero);
 
     const stats = Array.isArray(hero.stats) ? hero.stats : [];
     [0, 1, 2, 3].forEach((idx) => {
@@ -2458,12 +2453,9 @@
           description: $('scHeroDesc') ? $('scHeroDesc').value.trim() : '',
           ctaCatalogText: $('scCtaCatalog') ? $('scCtaCatalog').value.trim() : 'Каталог ароматов',
           ctaQuizText: $('scCtaQuiz') ? $('scCtaQuiz').value.trim() : 'Подобрать аромат',
-          promoImage: $('scHeroPromoImg') ? $('scHeroPromoImg').value.trim() : 'assets/images/hero_newyear_5plus1.jpg',
-          promoEnabled: $('scHeroPromoEnabled') ? $('scHeroPromoEnabled').checked : true,
-          boxImage: $('scHeroBoxImg') ? $('scHeroBoxImg').value.trim() : 'assets/images/hero_box_stones_full.jpg',
-          boxEnabled: $('scHeroBoxEnabled') ? $('scHeroBoxEnabled').checked : true,
-          giftImage: $('scHeroGiftImg') ? $('scHeroGiftImg').value.trim() : 'assets/images/hero_gifts.jpg',
-          giftEnabled: $('scHeroGiftEnabled') ? $('scHeroGiftEnabled').checked : true,
+          slides: collectHeroSlidesFromDom(),
+          promoImage: (collectHeroSlidesFromDom()[0] && collectHeroSlidesFromDom()[0].image) || 'assets/images/hero_newyear_5plus1.jpg',
+          promoEnabled: collectHeroSlidesFromDom()[0] ? collectHeroSlidesFromDom()[0].enabled : true,
           stats: [0, 1, 2, 3].map((idx) => ({
             value: $(`scStatVal${idx}`) ? $(`scStatVal${idx}`).value.trim() : '',
             label: $(`scStatLbl${idx}`) ? $(`scStatLbl${idx}`).value.trim() : '',
@@ -3046,4 +3038,122 @@
     bindSecurityEvents();
     bootAuth();
   });
+
+  let heroSlidesState = [];
+
+  function getDefaultHeroSlides(hero) {
+    const h = hero || {};
+    if (Array.isArray(h.slides) && h.slides.length > 0) {
+      return h.slides.map((s, idx) => ({
+        id: s.id || `slide-${idx + 1}`,
+        image: s.image || '',
+        alt: s.alt || `Слайд ${idx + 1}`,
+        enabled: s.enabled !== false,
+      }));
+    }
+    return [
+      { id: 'promo', image: h.promoImage || 'assets/images/hero_newyear_5plus1.jpg', alt: 'Новогодняя акция 5+1 — секретный аромат в подарок', enabled: h.promoEnabled !== false },
+      { id: 'gift', image: h.giftImage || 'assets/images/hero_gifts.jpg', alt: 'К каждому заказу добавляем минимум два подарка', enabled: h.giftEnabled !== false },
+      { id: 'box', image: h.boxImage || h.portraitImage || 'assets/images/hero_box_stones_full.jpg', alt: 'Фирменный бокс Volodium Parfum на камнях', enabled: h.boxEnabled !== false },
+    ];
+  }
+
+  function collectHeroSlidesFromDom() {
+    const list = $('scHeroSlidesList');
+    if (!list) return heroSlidesState;
+    const rows = [...list.querySelectorAll('.vp-hero-slide-item')];
+    return rows.map((row, idx) => ({
+      id: row.dataset.slideId || `slide-${idx + 1}`,
+      image: (row.querySelector('.vp-hero-slide-url')?.value || '').trim(),
+      alt: (row.querySelector('.vp-hero-slide-alt')?.value || '').trim() || `Слайд ${idx + 1}`,
+      enabled: Boolean(row.querySelector('.vp-hero-slide-enabled')?.checked),
+    }));
+  }
+
+  function renderHeroSlidesList() {
+    const list = $('scHeroSlidesList');
+    if (!list) return;
+    list.innerHTML = '';
+    heroSlidesState.forEach((slide, idx) => {
+      const inputId = `scHeroSlideImg_${idx}`;
+      const previewId = `scHeroSlidePreview_${idx}`;
+      const row = document.createElement('div');
+      row.className = 'vp-hero-slide-item';
+      row.dataset.slideId = slide.id || `slide-${idx + 1}`;
+      row.style.cssText = 'display:grid;grid-template-columns:96px 1fr;gap:12px;padding:12px;border:1px solid rgba(113,23,37,0.14);border-radius:12px;background:#faf7f2;align-items:start;';
+      row.innerHTML = `
+        <div style="width:96px;height:54px;border-radius:8px;overflow:hidden;background:#eee;border:1px solid rgba(0,0,0,0.08);">
+          <img id="${previewId}" src="${esc(slide.image || 'assets/images/hero_newyear_5plus1.jpg')}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13px;color:#3d151b;">Слайд #${idx + 1}${idx === 0 ? ' (главный)' : ''}</strong>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="vp-btn vp-btn-outline vp-btn-sm" data-hero-move="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Выше">↑</button>
+              <button type="button" class="vp-btn vp-btn-outline vp-btn-sm" data-hero-move="down" data-idx="${idx}" ${idx === heroSlidesState.length - 1 ? 'disabled' : ''} title="Ниже">↓</button>
+              <button type="button" class="vp-btn vp-btn-outline vp-btn-sm" data-hero-remove="${idx}" ${heroSlidesState.length <= 1 ? 'disabled' : ''} style="color:#991b1b;">Удалить</button>
+            </div>
+          </div>
+          <div class="vp-upload-row">
+            <input type="text" id="${inputId}" class="vp-hero-slide-url" value="${esc(slide.image || '')}" placeholder="assets/images/...">
+            <label class="vp-btn vp-btn-outline vp-btn-sm vp-upload-trigger">
+              <span>Загрузить фото</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-upload-target="${inputId}" data-upload-folder="hero" data-preview-img="${previewId}">
+            </label>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <input type="text" class="vp-hero-slide-alt" value="${esc(slide.alt || '')}" placeholder="Описание слайда (alt)" style="flex:1;min-width:180px;">
+            <label class="vp-checkbox-row" style="margin:0;"><input type="checkbox" class="vp-hero-slide-enabled" ${slide.enabled !== false ? 'checked' : ''}>Показывать на сайте</label>
+          </div>
+        </div>
+      `;
+      list.appendChild(row);
+    });
+
+    list.querySelectorAll('.vp-hero-slide-url').forEach((inp, idx) => {
+      inp.addEventListener('input', () => {
+        const preview = $(`scHeroSlidePreview_${idx}`);
+        if (preview && inp.value.trim()) preview.src = inp.value.trim();
+      });
+    });
+    list.querySelectorAll('[data-hero-move]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        heroSlidesState = collectHeroSlidesFromDom();
+        const idx = Number(btn.dataset.idx);
+        const dir = btn.dataset.heroMove === 'up' ? -1 : 1;
+        const target = idx + dir;
+        if (target < 0 || target >= heroSlidesState.length) return;
+        const [item] = heroSlidesState.splice(idx, 1);
+        heroSlidesState.splice(target, 0, item);
+        renderHeroSlidesList();
+      });
+    });
+    list.querySelectorAll('[data-hero-remove]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        heroSlidesState = collectHeroSlidesFromDom();
+        if (heroSlidesState.length <= 1) return;
+        heroSlidesState.splice(Number(btn.dataset.heroRemove), 1);
+        renderHeroSlidesList();
+      });
+    });
+  }
+
+  function renderHeroSlidesEditor(hero) {
+    heroSlidesState = getDefaultHeroSlides(hero);
+    renderHeroSlidesList();
+    const addBtn = $('scHeroAddSlideBtn');
+    if (addBtn && !addBtn.dataset.boundHeroAdd) {
+      addBtn.dataset.boundHeroAdd = '1';
+      addBtn.addEventListener('click', () => {
+        heroSlidesState = collectHeroSlidesFromDom();
+        heroSlidesState.push({
+          id: `slide-${Date.now()}`,
+          image: '',
+          alt: `Баннер ${heroSlidesState.length + 1}`,
+          enabled: true,
+        });
+        renderHeroSlidesList();
+      });
+    }
+  }
 })();
